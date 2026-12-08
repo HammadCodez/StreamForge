@@ -1,0 +1,10 @@
+{
+  "after_busy_s": 30.0,
+  "killed": {
+    "container": "streamforge-worker-1",
+    "worker_id": "82978bac25d0",
+    "busy_for_s": 34.2,
+    "killed_at": "2026-12-08T21:02:58.191970+00:00"
+  },
+  "exit_code": 0
+}

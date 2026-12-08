@@ -1,0 +1,31 @@
+{
+  "run": "docs/results/worker-kill/run1",
+  "clips": [
+    "bbb-30s.mp4"
+  ],
+  "jobs": 2,
+  "completed": 2,
+  "failed": 0,
+  "redeliveries": 1,
+  "peak_workers": 2.0,
+  "peak_containers": 2.0,
+  "completed_by_version": {
+    "dev": 2
+  },
+  "scale_out_latency_s": 14.6,
+  "burst_duration_s": 168.4,
+  "scale_in_latency_s": 79.6,
+  "queue_wait_s": {
+    "n": 2,
+    "min": 14.42,
+    "median": 14.51,
+    "max": 14.59
+  },
+  "job_s": {
+    "n": 2,
+    "min": 106.53,
+    "median": 115.42,
+    "max": 124.32
+  },
+  "commit": "a12fb3c-dirty"
+}

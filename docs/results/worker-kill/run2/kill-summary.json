@@ -1,0 +1,24 @@
+{
+  "run": "docs/results/worker-kill/run2",
+  "killed_container": "streamforge-worker-1",
+  "killed_video": "cea60638-6fbf-4046-ad21-b9b3144b31ca",
+  "work_lost_s": 32.5,
+  "redelivery_s": 16.3,
+  "redelivered_to": "61eb04a0dcfb",
+  "redelivered_count": 1,
+  "killed_job_total_s": 168.7,
+  "other_jobs_job_s": [
+    151.359
+  ],
+  "completed": 2,
+  "failed": 0,
+  "autoscaler_actions": [
+    {
+      "ts": "2026-12-08T21:09:09.809165+00:00",
+      "msg": "scale",
+      "direction": "out",
+      "workers_before": 1,
+      "workers_after": 2
+    }
+  ]
+}

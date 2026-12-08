@@ -1,0 +1,48 @@
+{
+  "sample_s": 2,
+  "logical_cpus": 8,
+  "command": [
+    ".venv/Scripts\\python.EXE",
+    "loadtest/kill_scenario.py",
+    "--out",
+    "docs/results/worker-kill/run2",
+    "--after-busy-s",
+    "30",
+    "--",
+    "docker",
+    "compose",
+    "--profile",
+    "test",
+    "run",
+    "--rm",
+    "e2e",
+    "python",
+    "-m",
+    "e2e.burst",
+    "--clip",
+    "/samples/bbb-30s.mp4",
+    "--jobs",
+    "2",
+    "--out",
+    "/results/worker-kill/run2",
+    "--timeout",
+    "3000"
+  ],
+  "start": {
+    "at_utc": "2026-12-08T21:07:57.329386+00:00",
+    "cpu": "Intel(R) Core(TM) i5-8350U CPU @ 1.70GHz",
+    "battery_status": 2,
+    "charge_pct": 100,
+    "power_plan": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)",
+    "on_ac_power": true
+  },
+  "end": {
+    "at_utc": "2026-12-08T21:12:59.507833+00:00",
+    "cpu": "Intel(R) Core(TM) i5-8350U CPU @ 1.70GHz",
+    "battery_status": 2,
+    "charge_pct": 100,
+    "power_plan": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)",
+    "on_ac_power": true
+  },
+  "exit_code": 0
+}

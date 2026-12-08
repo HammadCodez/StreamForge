@@ -109,6 +109,22 @@ GIT_COMMIT=$(git rev-parse --short HEAD) docker compose --profile test run --rm 
 python loadtest/summarise_burst.py docs/results/autoscaler-burst/run1
 ```
 
+Workload scenarios (A3 table): `run_scenario.py` runs one scenario several times, each run wrapped in the host sampler and `docker stats`; `summarise_scenario.py` builds the table (per run, then mean and range). Low = 2 jobs at once, Normal = 10 jobs over 5 minutes, Peak = 40 jobs over 1 minute, all `bbb-10s.mp4`. Before measured runs, pause Windows Update, close other applications and stay on mains power.
+
+```bash
+python loadtest/run_scenario.py --scenario peak --runs 3
+python loadtest/summarise_scenario.py docs/results/scenarios/peak
+```
+
+Failure recovery: kill a worker mid-transcode during a burst and record what happens:
+
+```bash
+python loadtest/kill_scenario.py --out docs/results/worker-kill/run1 -- \
+  docker compose --profile test run --rm e2e python -m e2e.burst --clip /samples/bbb-30s.mp4 \
+  --jobs 2 --out /results/worker-kill/run1
+python loadtest/summarise_kill.py docs/results/worker-kill/run1
+```
+
 On a Windows host, wrap a measured run in `loadtest/sample_host.py` to record the CPU clock (performance %, thermal limits) and power source beside the job times. A laptop that slows down under heat makes jobs slower with no change in the system:
 
 ```bash

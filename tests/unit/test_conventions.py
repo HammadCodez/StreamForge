@@ -48,7 +48,7 @@ def test_long_running_services_have_healthchecks(name: str) -> None:
     service = compose_services()[name]
     if is_one_shot(service):
         return
-    assert "healthcheck" in service, f"{name}: no healthcheck (CLAUDE §6.7)"
+    assert "healthcheck" in service, f"{name}: no healthcheck"
 
 
 @pytest.mark.parametrize("name", sorted(compose_services()))

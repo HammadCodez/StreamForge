@@ -121,6 +121,41 @@ services:
     logging: *logging
     networks: [internal]
 
+  # Transcode worker (A2 §2.2). Scaled with `--scale worker=N`, capped at 3 on the laptop.
+  worker:
+    build:
+      context: .
+      dockerfile: services/worker/Dockerfile
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+      S3_ENDPOINT: http://rustfs:9000
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY}
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+      rustfs: { condition: service_healthy }
+      broker-init: { condition: service_completed_successfully }
+      storage-init: { condition: service_completed_successfully }
+    restart: unless-stopped
+    # SIGTERM lets the current job finish before exit (rolling update); a longer job is
+    # killed at this limit and RabbitMQ redelivers it
+    stop_grace_period: 10m
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9100/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        # A2 sizes a worker at 2 vCPU / 4 GB; memory is lowered for the 5 GB laptop VM and
+        # set from a measured peak (docs/results/worker-memory/)
+        limits: { cpus: "2.0", memory: 1536M }
+    logging: *logging
+    networks: [internal]
+
   gateway:
     image: nginx:1.30.8-alpine
     user: "101:101"   # nginx user from the image, non-root
@@ -158,6 +193,33 @@ services:
     deploy:
       resources:
         limits: { cpus: "0.25", memory: 64M }
+    logging: *logging
+    networks: [internal]
+
+  # TEST ONLY (profile "test"): end-to-end checks from inside the network.
+  #   docker compose --profile test run --rm e2e
+  e2e:
+    profiles: ["test"]
+    build:
+      context: .
+      dockerfile: infra/devtools/Dockerfile
+    command: ["python", "-m", "pytest", "-p", "no:cacheprovider", "e2e", "-v"]
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+      S3_ENDPOINT: http://rustfs:9000
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY}
+      E2E_CLIP: /samples/bbb-30s.mp4
+      PYTHONPATH: /src
+    volumes:
+      - .:/src:ro
+      - ./samples:/samples:ro
+    restart: "no"
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
     logging: *logging
     networks: [internal]
 

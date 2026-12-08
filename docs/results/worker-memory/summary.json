@@ -1,0 +1,40 @@
+{
+  "file": "docs/results/worker-memory/e2e-bbb-30s/stats.csv",
+  "containers": {
+    "streamforge-worker-1": {
+      "samples": 163,
+      "first_ts": "2026-12-08T03:24:58.986033+00:00",
+      "last_ts": "2026-12-08T03:31:57.062250+00:00",
+      "peak_mem_mib": 1049.6,
+      "mem_limit_mib": 1536.0,
+      "busy_samples": 94,
+      "busy_cpu_percent_median": 204.6,
+      "busy_cpu_percent_max": 261.8
+    }
+  }
+}
+{
+  "file": "docs/results/worker-memory/kill-test-bbb-120s/stats.csv",
+  "containers": {
+    "streamforge-worker-1": {
+      "samples": 160,
+      "first_ts": "2026-12-08T03:32:06.526997+00:00",
+      "last_ts": "2026-12-08T03:38:46.432485+00:00",
+      "peak_mem_mib": 1076.2,
+      "mem_limit_mib": 1536.0,
+      "busy_samples": 32,
+      "busy_cpu_percent_median": 203.0,
+      "busy_cpu_percent_max": 228.8
+    },
+    "streamforge-worker-2": {
+      "samples": 342,
+      "first_ts": "2026-12-08T03:36:51.098471+00:00",
+      "last_ts": "2026-12-08T03:50:07.416970+00:00",
+      "peak_mem_mib": 1147.9,
+      "mem_limit_mib": 1536.0,
+      "busy_samples": 278,
+      "busy_cpu_percent_median": 206.4,
+      "busy_cpu_percent_max": 354.4
+    }
+  }
+}

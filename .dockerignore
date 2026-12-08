@@ -1,0 +1,8 @@
+# Build context is the repo root. Send only what images copy: never secrets, media or venvs.
+*
+!shared/
+!services/
+!infra/
+**/__pycache__
+**/*.pyc
+**/*.bak.*

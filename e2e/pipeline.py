@@ -102,20 +102,25 @@ def publish(job: TranscodeJob) -> None:
         )
 
 
-def drain_status(video_id: uuid.UUID, into: list[StatusEvent]) -> None:
-    """Move status events for this video from the API queue into `into`.
+def drain_all() -> list[StatusEvent]:
+    """Take every status event waiting in the API queue.
 
-    The API service does not exist yet, so nothing else consumes this queue. Events for
-    other videos are leftovers from earlier runs and are dropped.
+    The API service does not exist yet, so nothing else consumes this queue. Only one
+    collector may run at a time: a second one would take the first one's events.
     """
+    events: list[StatusEvent] = []
     with amqp() as channel:
         while True:
             method, _props, body = channel.basic_get(STATUS_QUEUE, auto_ack=True)
             if method is None:
-                return
-            event = StatusEvent.model_validate_json(body)
-            if event.video_id == video_id:
-                into.append(event)
+                return events
+            events.append(StatusEvent.model_validate_json(body))
+
+
+def drain_status(video_id: uuid.UUID, into: list[StatusEvent]) -> None:
+    """Move this video's status events into `into`; other videos' events (leftovers from
+    earlier runs) are dropped."""
+    into.extend(e for e in drain_all() if e.video_id == video_id)
 
 
 def wait_for_status(video_id: uuid.UUID, terminal: str, timeout_s: float) -> list[StatusEvent]:

@@ -1,6 +1,10 @@
 # StreamForge: local stack. Only the gateway is published to the network;
 # management consoles are bound to 127.0.0.1 for the demo.
 
+# Fixed project name: container names and the autoscaler's labels do not depend on the
+# folder the repo was cloned into.
+name: streamforge
+
 x-logging: &logging
   driver: json-file
   options:
@@ -149,10 +153,46 @@ services:
       retries: 3
       start_period: 20s
     deploy:
+      # Workers exist only while jobs exist: the autoscaler sets the count (0 to 3)
+      replicas: 0
       resources:
         # A2 sizes a worker at 2 vCPU / 4 GB; memory is lowered for the 5 GB laptop VM and
         # set from a measured peak (docs/results/worker-memory/)
         limits: { cpus: "2.0", memory: 1536M }
+    logging: *logging
+    networks: [internal]
+
+  # Scales `worker` with queue depth (A2 §4.2): polls RabbitMQ every 10 s, 0 to 3 workers,
+  # scale-in after a cooldown and only of idle workers.
+  autoscaler:
+    build:
+      context: .
+      dockerfile: services/autoscaler/Dockerfile
+    environment:
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+    # The Docker socket is root-equivalent on this host. Only this service gets it; it
+    # publishes no port and handles no user input. The socket is root:root 0660, so the
+    # non-root user joins group 0 (the root group, not the root user).
+    group_add: ["0"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./docker-compose.yml:/project/docker-compose.yml:ro
+      - ./.env:/project/.env:ro
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+      broker-init: { condition: service_completed_successfully }
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9101/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 128M }
     logging: *logging
     networks: [internal]
 
@@ -213,9 +253,12 @@ services:
       RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY}
       E2E_CLIP: /samples/bbb-30s.mp4
       PYTHONPATH: /src
+      # Recorded with each measurement run; pass GIT_COMMIT=$(git rev-parse --short HEAD)
+      GIT_COMMIT: ${GIT_COMMIT:-unknown}
     volumes:
       - .:/src:ro
       - ./samples:/samples:ro
+      - ./docs/results:/results
     restart: "no"
     deploy:
       resources:

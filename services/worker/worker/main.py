@@ -38,6 +38,7 @@ from shared.contracts.messages import (
     utc_now,
 )
 from shared.contracts.names import HLS_BUCKET, JOBS_DELIVERY_LIMIT, JOBS_QUEUE, STATUS_EXCHANGE
+from shared.health import Liveness, serve
 from shared.logs import configure_logging
 from worker import metrics
 from worker.settings import Settings
@@ -112,7 +113,7 @@ class Worker:
     def __init__(self, settings: Settings, storage: Storage) -> None:
         self.settings = settings
         self.storage = storage
-        self.liveness = metrics.Liveness()
+        self.liveness = Liveness(metrics.LIVENESS_STALE_S)
         self.stopping = False
         self.current: InFlight | None = None
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="job")
@@ -380,7 +381,7 @@ def main() -> int:
     worker = Worker(settings, Storage(settings))
     signal.signal(signal.SIGTERM, worker.request_stop)
     signal.signal(signal.SIGINT, worker.request_stop)
-    metrics.serve(settings.metrics_port, worker.liveness)
+    serve(settings.metrics_port, worker.liveness)
     log.info("worker starting: %s", ffmpeg_version(), extra={"worker_id": settings.worker_id})
     worker.run()
     return 0

@@ -1,6 +1,7 @@
 """Worker behaviour the architecture promises, against the live stack.
 
-Needs: the stack up with exactly one worker, and a clip at E2E_CLIP (Big Buck Bunny,
+Needs: the stack up, the autoscaler stopped and exactly one worker (these tests read that
+worker's metrics), and a clip at E2E_CLIP (Big Buck Bunny,
 CC-BY, cut to 30 s; see README). The worker-killed case is run by hand (see README),
 because it needs the Docker CLI on the host.
 """

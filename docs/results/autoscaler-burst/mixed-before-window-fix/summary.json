@@ -1,0 +1,28 @@
+{
+  "run": "docs/results/autoscaler-burst/mixed-before-window-fix",
+  "clips": [
+    "bbb-10s.mp4",
+    "bbb-30s.mp4"
+  ],
+  "jobs": 2,
+  "completed": 2,
+  "failed": 0,
+  "redeliveries": 0,
+  "peak_workers": 2.0,
+  "scale_out_latency_s": 11.4,
+  "burst_duration_s": 147.0,
+  "scale_in_latency_s": 22.0,
+  "queue_wait_s": {
+    "n": 2,
+    "min": 11.38,
+    "median": 11.4,
+    "max": 11.41
+  },
+  "job_s": {
+    "n": 2,
+    "min": 53.68,
+    "median": 94.42,
+    "max": 135.16
+  },
+  "commit": "1b13e9d-dirty"
+}

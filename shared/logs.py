@@ -16,6 +16,13 @@ CONTEXT_FIELDS = (
     "seconds",
     "outcome",
     "status",
+    # autoscaler scale events
+    "direction",
+    "reason",
+    "queue_ready",
+    "queue_unacked",
+    "workers_before",
+    "workers_after",
 )
 
 

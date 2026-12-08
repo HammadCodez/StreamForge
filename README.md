@@ -45,9 +45,24 @@ On start, two one-shot containers prepare the stack and exit with code 0:
 - Limits: 2 CPUs, 1536 MiB (sized from measurements in `docs/results/worker-memory/`). Metrics on `:9100/metrics`, health on `:9100/health` (internal network only).
 
 ```bash
-docker compose up -d --scale worker=2   # more workers (max 3 on a laptop)
 docker compose logs -f worker           # JSON lines, one per event, with video_id
 ```
+
+## Autoscaler
+
+Workers start at 0. `autoscaler` polls the job queue through the RabbitMQ management API every 10 s and keeps one worker per job in the system (waiting + in progress), from 0 up to 3:
+
+- **Scale out** at once, with `docker compose up --scale worker=N`.
+- **Scale in** only to the highest count needed during the last 60 s (a stabilisation window), and only by stopping **idle** workers. Each worker reports whether it holds a job on `:9100/metrics`; busy workers are never stopped. (Compose's own scale-down stops the newest container even if it is mid-encode.)
+- Every scale action is one JSON log line (`"msg": "scale"`) with the queue depth and the worker count before and after. Gauges on `:9101/metrics`: queue depth, workers running and desired, scale events.
+
+```bash
+docker compose logs -f autoscaler       # scale events
+```
+
+The autoscaler mounts the Docker socket, which gives it control of the Docker host; no other service has it, and it publishes no port. Settings (`POLL_INTERVAL_S`, `MAX_WORKERS`, `COOLDOWN_S`) are environment variables.
+
+While the autoscaler runs, start or update other services by name (`docker compose up -d gateway`). A bare `docker compose up -d` resets `worker` to its declared 0 replicas (running jobs still finish first).
 
 ## Test clips
 
@@ -60,7 +75,13 @@ docker run --rm --entrypoint ffmpeg -v "/path/to/unzipped:/in:ro" -v "$PWD/sampl
 
 ## End-to-end checks
 
-With the stack up and exactly one worker:
+The worker tests read one worker's metrics, so pause the autoscaler and pin one worker first:
+
+```bash
+docker compose stop autoscaler && docker compose up -d --no-deps --scale worker=1 worker
+```
+
+Then:
 
 ```bash
 docker compose --profile test run --rm e2e                  # worker pipeline tests (about 3 min)
@@ -68,6 +89,14 @@ docker compose --profile test run --rm e2e python -m e2e.run_clip /samples/bbb-3
 ```
 
 The tests upload a clip, publish the job the event-bridge will publish, and check: the HLS ladder is produced; a repeated job is skipped; a non-video upload is rejected before FFmpeg runs; a job failing every attempt reaches the dead-letter queue with partial output deleted. Each test deletes what it created. Killing a worker mid-encode (`docker kill` on the busy worker while a second one runs) shows the job redelivered and completed.
+
+Autoscaling burst (autoscaler running, workers at 0); writes raw CSVs, then summarise:
+
+```bash
+GIT_COMMIT=$(git rev-parse --short HEAD) docker compose --profile test run --rm e2e \
+  python -m e2e.burst --clip /samples/bbb-10s.mp4 --jobs 6 --out /results/autoscaler-burst/run1
+python loadtest/summarise_burst.py docs/results/autoscaler-burst/run1
+```
 
 On Windows Git Bash, prefix commands that pass container paths (`/samples/...`) with `MSYS_NO_PATHCONV=1`.
 
@@ -85,4 +114,4 @@ docker run --rm -v "$PWD:/src:ro" streamforge-devtools
 
 ## Status
 
-Infrastructure and transcode worker. API, event-bridge, autoscaler and frontend are being added.
+Infrastructure, transcode worker and Compose autoscaler. API, event-bridge, monitoring and frontend are being added.

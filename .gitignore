@@ -1,0 +1,71 @@
+# ---------------------------------------------------------------
+# Private working files: never committed (repo is public)
+# ---------------------------------------------------------------
+CLAUDE.md
+CLAUDE.local.md
+agents.md
+AGENTS.md
+.agents/
+.claude/
+docs/PROGRESS.md
+docs/decisions.md
+docs/plans/
+docs/errors-and-updates/
+docs/wireframes.md
+
+# Course documents, if ever copied in
+*.docx
+*.pptx
+~$*
+
+# ---------------------------------------------------------------
+# Secrets
+# ---------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ---------------------------------------------------------------
+# Python
+# ---------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# ---------------------------------------------------------------
+# Node (frontend tooling, if used)
+# ---------------------------------------------------------------
+node_modules/
+.next/
+out/
+
+# ---------------------------------------------------------------
+# Runtime data and media
+# ---------------------------------------------------------------
+data/
+scratch/
+*.bak.*
+# test clips are large; keep them out of git and document the download
+samples/*.mp4
+samples/*.mov
+samples/*.mkv
+loadtest/output/
+
+# ---------------------------------------------------------------
+# OS / editor
+# ---------------------------------------------------------------
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

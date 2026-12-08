@@ -8,8 +8,11 @@ FROM python:3.12.11-slim
 RUN pip install --no-cache-dir --default-timeout=120 --root-user-action=ignore \
         mypy==2.4.1 "boto3-stubs[s3]==1.40.40" types-PyYAML==6.0.12.20250915 \
         pika==1.3.2 pytest==8.4.2 PyYAML==6.0.2 boto3==1.40.40 \
+        pydantic==2.12.5 pydantic-settings==2.12.0 prometheus-client==0.23.1 \
     && useradd --uid 10005 --no-create-home dev
 
 WORKDIR /src
 USER dev
-CMD ["python", "-m", "mypy", "--cache-dir", "/tmp/mypy", "shared", "infra", "tests"]
+# Each service's package root is on the path, the way its image lays it out
+ENV MYPYPATH=/src/services/worker
+CMD ["python", "-m", "mypy", "--cache-dir", "/tmp/mypy", "shared", "infra", "services/worker/worker", "tests", "e2e"]

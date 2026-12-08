@@ -1,0 +1,25 @@
+{
+  "run": "docs/results/autoscaler-burst/run1",
+  "clips": "bbb-10s.mp4",
+  "jobs": 6,
+  "completed": 6,
+  "failed": 0,
+  "redeliveries": 0,
+  "peak_workers": 3.0,
+  "scale_out_latency_s": 20.4,
+  "burst_duration_s": 316.6,
+  "scale_in_latency_s": 93.8,
+  "queue_wait_s": {
+    "n": 6,
+    "min": 20.34,
+    "median": 71.89,
+    "max": 126.76
+  },
+  "job_s": {
+    "n": 6,
+    "min": 102.47,
+    "median": 147.41,
+    "max": 191.88
+  },
+  "commit": "1b13e9d-dirty"
+}

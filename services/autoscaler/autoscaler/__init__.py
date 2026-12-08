@@ -1,0 +1,1 @@
+"""StreamForge Compose autoscaler."""

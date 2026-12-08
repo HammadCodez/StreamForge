@@ -64,6 +64,8 @@ class StatusEvent(_Message):
     status: JobStatus
     occurred_at: datetime = Field(default_factory=utc_now)
     worker_id: str
+    # Worker image version (optional, added for rolling updates; older workers omit it)
+    worker_version: str | None = None
     # Which delivery of the job this is: 0 on the first, then x-delivery-count
     delivery_count: int = 0
     error: str | None = Field(default=None, max_length=MAX_ERROR_CHARS)

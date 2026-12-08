@@ -1,0 +1,12 @@
+{"ts": "2026-12-08T19:58:34.839753+00:00", "level": "INFO", "service": "autoscaler", "logger": "autoscaler", "msg": "scale", "direction": "out", "reason": "9 jobs, 0 workers", "queue_ready": 9, "queue_unacked": 0, "workers_before": 0, "workers_after": 3}
+{"ts": "2026-12-08T19:59:35.086315+00:00", "level": "INFO", "service": "autoscaler", "logger": "autoscaler", "msg": "rollout", "container": "streamforge-worker-1", "to_version": "v2"}
+{"ts": "2026-12-08T19:59:35.699731+00:00", "level": "INFO", "service": "autoscaler", "logger": "autoscaler", "msg": "rollout", "container": "streamforge-worker-2", "to_version": "v2"}
+{"ts": "2026-12-08T19:59:35.776114+00:00", "level": "INFO", "service": "autoscaler", "logger": "autoscaler", "msg": "rollout", "container": "streamforge-worker-3", "to_version": "v2"}
+{"ts": "2026-12-08T20:02:22.957914+00:00", "level": "INFO", "service": "autoscaler", "logger": "autoscaler", "msg": "worker removed: streamforge-worker-1"}
+{"ts": "2026-12-08T20:02:22.858640+00:00", "level": "INFO", "service": "autoscaler", "logger": "autoscaler", "msg": "worker removed: streamforge-worker-2"}
+{"ts": "2026-12-08T20:02:23.074522+00:00", "level": "INFO", "service": "autoscaler", "logger": "autoscaler", "msg": "worker removed: streamforge-worker-3"}
+{"ts": "2026-12-08T20:02:32.632497+00:00", "level": "INFO", "service": "autoscaler", "logger": "autoscaler", "msg": "scale", "direction": "out", "reason": "6 jobs, 0 workers", "queue_ready": 6, "queue_unacked": 0, "workers_before": 0, "workers_after": 3}
+{"ts": "2026-12-08T20:09:47.751124+00:00", "level": "INFO", "service": "autoscaler", "logger": "autoscaler", "msg": "scale", "direction": "in", "reason": "0 jobs, 60s window", "queue_ready": 0, "queue_unacked": 0, "workers_before": 3, "workers_after": 0}
+{"ts": "2026-12-08T20:09:51.994884+00:00", "level": "INFO", "service": "autoscaler", "logger": "autoscaler", "msg": "worker removed: streamforge-worker-2"}
+{"ts": "2026-12-08T20:09:52.139590+00:00", "level": "INFO", "service": "autoscaler", "logger": "autoscaler", "msg": "worker removed: streamforge-worker-1"}
+{"ts": "2026-12-08T20:09:52.664325+00:00", "level": "INFO", "service": "autoscaler", "logger": "autoscaler", "msg": "worker removed: streamforge-worker-3"}

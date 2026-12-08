@@ -1,0 +1,32 @@
+{
+  "run": "docs/results/rolling-update/run1",
+  "clips": [
+    "bbb-10s.mp4"
+  ],
+  "jobs": 9,
+  "completed": 9,
+  "failed": 0,
+  "redeliveries": 0,
+  "peak_workers": 3.0,
+  "peak_containers": 3.0,
+  "completed_by_version": {
+    "unversioned": 3,
+    "v2": 6
+  },
+  "scale_out_latency_s": 18.9,
+  "burst_duration_s": 608.3,
+  "scale_in_latency_s": 90.6,
+  "queue_wait_s": {
+    "n": 9,
+    "min": 18.73,
+    "median": 257.91,
+    "max": 545.25
+  },
+  "job_s": {
+    "n": 9,
+    "min": 61.59,
+    "median": 218.46,
+    "max": 287.27
+  },
+  "commit": "33248f7-dirty"
+}

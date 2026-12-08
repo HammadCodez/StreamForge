@@ -26,3 +26,5 @@ class Settings(BaseSettings):
     scratch_dir: str = "/scratch"
     metrics_port: int = 9100
     worker_id: str = Field(default_factory=socket.gethostname)
+    # Baked into the image from the WORKER_VERSION build arg; reported with every event
+    worker_version: str = "dev"

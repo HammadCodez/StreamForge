@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 import pytest
 from pydantic import ValidationError
 
-from shared.contracts.messages import JobStatus, TranscodeJob, status_routing_key
+from shared.contracts.messages import JobStatus, StatusEvent, TranscodeJob, status_routing_key
 from shared.contracts.names import STATUS_ROUTING_PATTERN
 
 
@@ -45,3 +45,16 @@ def test_job_with_unknown_schema_version_is_rejected() -> None:
 def test_status_routing_keys_reach_the_api_queue(status: JobStatus) -> None:
     prefix = STATUS_ROUTING_PATTERN.removesuffix("#")
     assert status_routing_key(status).startswith(prefix)
+
+
+def test_status_event_from_a_worker_without_version_still_parses() -> None:
+    # Rolling update: v1 workers do not send worker_version; their events must still be read
+    event = StatusEvent.model_validate(
+        {
+            "video_id": str(uuid.uuid4()),
+            "tenant_id": str(uuid.uuid4()),
+            "status": "COMPLETED",
+            "worker_id": "abc",
+        }
+    )
+    assert event.worker_version is None

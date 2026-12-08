@@ -1,6 +1,6 @@
 """Worker metrics. Served with /health by shared.health."""
 
-from prometheus_client import Counter, Gauge, Histogram
+from prometheus_client import Counter, Gauge, Histogram, Info
 
 # Job durations on a laptop range from seconds (short clip) to tens of minutes
 STAGE_BUCKETS = (1, 2, 5, 10, 30, 60, 120, 300, 600, 1200, 1800, 3600)
@@ -19,3 +19,5 @@ QUEUE_WAIT = Histogram(
 )
 # The autoscaler reads this to remove only idle workers on scale-in
 BUSY = Gauge("streamforge_worker_busy", "1 while a job is running")
+# streamforge_worker_info{version=...}: which image version this worker runs
+BUILD = Info("streamforge_worker", "Worker build")

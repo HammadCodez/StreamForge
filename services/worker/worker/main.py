@@ -331,6 +331,7 @@ class Worker:
                 "tenant_id": job.tenant_id,
                 "status": status,
                 "worker_id": self.settings.worker_id,
+                "worker_version": self.settings.worker_version,
                 "delivery_count": delivery_count,
                 "error": str(error)[-MAX_ERROR_CHARS:] if error is not None else None,
                 **fields,
@@ -381,8 +382,13 @@ def main() -> int:
     worker = Worker(settings, Storage(settings))
     signal.signal(signal.SIGTERM, worker.request_stop)
     signal.signal(signal.SIGINT, worker.request_stop)
+    metrics.BUILD.info({"version": settings.worker_version})
     serve(settings.metrics_port, worker.liveness)
-    log.info("worker starting: %s", ffmpeg_version(), extra={"worker_id": settings.worker_id})
+    log.info(
+        "worker starting: %s",
+        ffmpeg_version(),
+        extra={"worker_id": settings.worker_id, "worker_version": settings.worker_version},
+    )
     worker.run()
     return 0
 

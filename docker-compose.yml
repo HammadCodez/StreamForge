@@ -130,6 +130,9 @@ services:
     build:
       context: .
       dockerfile: services/worker/Dockerfile
+      args:
+        # Rolling update: rebuild with a new version; the autoscaler replaces older workers
+        WORKER_VERSION: ${WORKER_VERSION:-dev}
     environment:
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}

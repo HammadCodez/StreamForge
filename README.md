@@ -109,6 +109,15 @@ GIT_COMMIT=$(git rev-parse --short HEAD) docker compose --profile test run --rm 
 python loadtest/summarise_burst.py docs/results/autoscaler-burst/run1
 ```
 
+On a Windows host, wrap a measured run in `loadtest/sample_host.py` to record the CPU clock (performance %, thermal limits) and power source beside the job times. A laptop that slows down under heat makes jobs slower with no change in the system:
+
+```bash
+python loadtest/sample_host.py --out docs/results/host-clock/burst6-run1 -- \
+  docker compose --profile test run --rm e2e python -m e2e.burst --clip /samples/bbb-10s.mp4 \
+  --jobs 6 --out /results/host-clock/burst6-run1
+python loadtest/summarise_host.py docs/results/host-clock/burst6-run1   # clock per job
+```
+
 On Windows Git Bash, prefix commands that pass container paths (`/samples/...`) with `MSYS_NO_PATHCONV=1`.
 
 ## Development checks

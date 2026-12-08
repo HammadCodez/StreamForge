@@ -1,0 +1,31 @@
+{
+  "run": "docs/results/host-clock/burst6-run2",
+  "clips": [
+    "bbb-10s.mp4"
+  ],
+  "jobs": 6,
+  "completed": 6,
+  "failed": 0,
+  "redeliveries": 0,
+  "peak_workers": 3.0,
+  "peak_containers": 3.0,
+  "completed_by_version": {
+    "dev": 6
+  },
+  "scale_out_latency_s": 18.1,
+  "burst_duration_s": 272.1,
+  "scale_in_latency_s": 93.0,
+  "queue_wait_s": {
+    "n": 6,
+    "min": 17.95,
+    "median": 100.01,
+    "max": 190.19
+  },
+  "job_s": {
+    "n": 6,
+    "min": 80.49,
+    "median": 125.57,
+    "max": 171.54
+  },
+  "commit": "a019a5f-dirty"
+}

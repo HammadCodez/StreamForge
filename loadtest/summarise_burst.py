@@ -8,12 +8,15 @@ Writes summary.json next to the raw files and prints it. Definitions:
   scale_in_latency_s    last job finished -> autoscaler reports 0 running workers
   queue_wait_s          per job, from the worker's PROCESSING event on first delivery
   job_s                 per job, whole job wall time from the COMPLETED event
+  peak_containers       workers running + draining (rolling update: must stay <= cap)
+  completed_by_version  COMPLETED events per worker_version (rolling update runs)
 """
 
 import argparse
 import csv
 import json
 import statistics
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
@@ -63,6 +66,13 @@ def summarise(run_dir: Path) -> dict[str, object]:
             1 for e in events if e["status"] == "PROCESSING" and e["delivery_count"] != "0"
         ),
         "peak_workers": max((float(s["workers_running"]) for s in scaling), default=0),
+        "peak_containers": max(
+            (float(s["workers_running"]) + float(s.get("workers_draining") or 0) for s in scaling),
+            default=0,
+        ),
+        "completed_by_version": dict(
+            Counter(e.get("worker_version") or "unversioned" for e in completed)
+        ),
         "scale_out_latency_s": round((min(starts) - published).total_seconds(), 1)
         if starts
         else None,

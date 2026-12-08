@@ -80,3 +80,20 @@ class ScalePolicy:
         if stable is None or stable >= running:
             return Decision(Action.HOLD, running, f"stabilising ({desired} wanted now)")
         return Decision(Action.IN, stable, f"{depth.total} jobs, {self.cooldown_s:.0f}s window")
+
+
+def compose_total(target: int, draining: int, max_workers: int) -> int:
+    """Containers to ask Compose for. Compose counts draining workers (still running until
+    their job ends), and they count against the cap too: on a 5 GB laptop VM, 3 draining
+    plus 3 new workers would not fit. So replacements start only as old workers exit
+    (a rolling update with no surge)."""
+    return min(target + draining, max_workers)
+
+
+def outdated(versions: dict[str, str | None], current: str | None) -> list[str]:
+    """Workers not running the current worker image version. No current version known (no
+    image, no label) means no rollout: never retire workers on a guess. A worker with no
+    label predates versioning, so it is outdated once a version exists."""
+    if not current:
+        return []
+    return sorted(name for name, version in versions.items() if version != current)

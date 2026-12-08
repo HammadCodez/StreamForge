@@ -63,6 +63,16 @@ docker compose logs -f autoscaler       # scale events
 
 The autoscaler mounts the Docker socket, which gives it control of the Docker host; no other service has it, and it publishes no port. Settings (`POLL_INTERVAL_S`, `MAX_WORKERS`, `COOLDOWN_S`) are environment variables.
 
+### Rolling worker update
+
+Each worker image carries a version (`WORKER_VERSION` build arg, an OCI label, and `worker_version` in every status event). To roll out a new worker, rebuild it with a new version while jobs keep flowing:
+
+```bash
+WORKER_VERSION=v2 docker compose build worker
+```
+
+Within one poll the autoscaler sends `SIGTERM` to every worker started from an older version. Each finishes its current job, takes no new one, and is removed; new workers start from the v2 image as the old ones leave. Old and new workers run side by side, draining workers count against the cap of 3, and every retirement is logged as `"msg": "rollout"`. No step needs a job to be retried.
+
 While the autoscaler runs, start or update other services by name (`docker compose up -d gateway`). A bare `docker compose up -d` resets `worker` to its declared 0 replicas (running jobs still finish first).
 
 ## Test clips

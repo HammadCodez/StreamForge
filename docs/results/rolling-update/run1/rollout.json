@@ -1,0 +1,12 @@
+{
+  "run": "docs/results/rolling-update/run1",
+  "to_version": "v2",
+  "workers_retired": 3,
+  "rollout_started": "2026-12-08T19:59:35.086315+00:00",
+  "old_workers_gone": "2026-12-08T20:02:23.074522+00:00",
+  "drain_s": 168.0,
+  "first_new_job_started": "2026-12-08T20:02:38.533442+00:00",
+  "no_worker_gap_s": 15.5,
+  "jobs_in_flight_at_rollout": 3,
+  "in_flight_completed_first_delivery": 3
+}

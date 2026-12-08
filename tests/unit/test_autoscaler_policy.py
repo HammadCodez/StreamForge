@@ -1,7 +1,7 @@
 """Elasticity rules from A2 §4.2 / NFR-7: cap 3, scale out at once, scale in after a cooldown,
 down to 0 when idle, and never act on missing data."""
 
-from autoscaler.policy import Action, QueueDepth, ScalePolicy
+from autoscaler.policy import Action, QueueDepth, ScalePolicy, compose_total, outdated
 
 CAP = 3
 COOLDOWN = 60.0
@@ -73,3 +73,22 @@ def test_workers_above_cap_are_brought_back_to_cap() -> None:
     decision = policy().decide(QueueDepth(ready=10, unacked=3), running=5, now=0.0)
     assert decision.action == Action.IN
     assert decision.target == CAP
+
+
+# Rolling update rules: no job is lost or killed (draining workers finish theirs), and the
+# pool never exceeds the cap, draining workers included
+
+
+def test_draining_workers_count_against_the_cap() -> None:
+    assert compose_total(target=3, draining=3, max_workers=CAP) == CAP  # no new worker yet
+    assert compose_total(target=3, draining=1, max_workers=CAP) == CAP  # one replacement
+    assert compose_total(target=1, draining=1, max_workers=CAP) == 2
+
+
+def test_rollout_retires_only_workers_not_on_the_current_version() -> None:
+    versions = {"w1": "v1", "w2": "v2", "w3": None}
+    assert outdated(versions, "v2") == ["w1", "w3"]  # no label = built before versioning
+
+
+def test_no_rollout_when_the_current_version_is_unknown() -> None:
+    assert outdated({"w1": "v1", "w2": None}, None) == []

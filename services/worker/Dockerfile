@@ -18,7 +18,11 @@ WORKDIR /app
 COPY shared/ shared/
 COPY services/worker/worker/ worker/
 
-ENV PYTHONUNBUFFERED=1
+# Version last, so changing it rebuilds only this layer. The label is what the autoscaler
+# compares in a rolling update; the env is what the worker reports in its events.
+ARG WORKER_VERSION=dev
+LABEL org.opencontainers.image.version=$WORKER_VERSION
+ENV PYTHONUNBUFFERED=1 WORKER_VERSION=$WORKER_VERSION
 USER worker
 EXPOSE 9100
 CMD ["python", "-m", "worker.main"]

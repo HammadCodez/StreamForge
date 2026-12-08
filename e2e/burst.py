@@ -42,6 +42,8 @@ def autoscaler_sample() -> dict[str, float]:
         'queue_messages{state="unacked"}': "queue_unacked",
         "workers_running": "workers_running",
         "workers_desired": "workers_desired",
+        "workers_draining": "workers_draining",
+        "workers_outdated": "workers_outdated",
     }
     sample: dict[str, float] = {}
     for line in text.splitlines():
@@ -60,6 +62,7 @@ def write_event(writer: csv.DictWriter[str], event: StatusEvent) -> None:
             "video_id": event.video_id,
             "status": event.status.value,
             "worker_id": event.worker_id,
+            "worker_version": event.worker_version or "",
             "delivery_count": event.delivery_count,
             "queue_wait_seconds": event.queue_wait_seconds,
             "transcode_seconds": event.transcode_seconds,
@@ -104,13 +107,22 @@ def main() -> int:
         "video_id",
         "status",
         "worker_id",
+        "worker_version",
         "delivery_count",
         "queue_wait_seconds",
         "transcode_seconds",
         "job_seconds",
         "error",
     ]
-    scale_fields = ["ts_utc", "queue_ready", "queue_unacked", "workers_running", "workers_desired"]
+    scale_fields = [
+        "ts_utc",
+        "queue_ready",
+        "queue_unacked",
+        "workers_running",
+        "workers_desired",
+        "workers_draining",
+        "workers_outdated",
+    ]
     try:
         with (
             (args.out / "events.csv").open("w", newline="", encoding="utf-8") as ef,

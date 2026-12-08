@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     compose_project: str = "streamforge"
     compose_file: str = "/project/docker-compose.yml"
     worker_service: str = "worker"
+    # Compose's default image name for the worker service (project-service); its version
+    # label is what a rolling update moves workers to
+    worker_image: str = "streamforge-worker"
     worker_metrics_port: int = 9100
     # Matches the worker's stop_grace_period: a worker that turned busy just as it was
     # chosen still gets to finish its job

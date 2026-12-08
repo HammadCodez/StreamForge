@@ -199,11 +199,62 @@ services:
     logging: *logging
     networks: [internal]
 
+  # One-shot: applies Alembic migrations (the only way the schema changes), then exits 0.
+  api-migrate:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    image: streamforge-api:local
+    command: ["alembic", "upgrade", "head"]
+    environment: &api-env
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY}
+      S3_PUBLIC_ENDPOINT: http://localhost:${GATEWAY_PORT:-8080}
+      API_JWT_SECRET: ${API_JWT_SECRET}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN}
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 128M }
+    logging: *logging
+    networks: [internal]
+
+  # API (A2 §2.4): auth, catalogue, presigned uploads, status consumer. Sole Postgres writer.
+  api:
+    image: streamforge-api:local
+    environment: *api-env
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      rustfs: { condition: service_healthy }
+      broker-init: { condition: service_completed_successfully }
+      api-migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+    logging: *logging
+    networks: [internal]
+
   gateway:
     image: nginx:1.30.8-alpine
     user: "101:101"   # nginx user from the image, non-root
     volumes:
       - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infra/nginx/proxy_api.conf:/etc/nginx/proxy_api.conf:ro
     ports:
       - "${GATEWAY_PORT:-8080}:8080"
     healthcheck:

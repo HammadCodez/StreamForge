@@ -36,10 +36,11 @@ On start, two one-shot containers prepare the stack and exit with code 0:
 
 ## Transcode worker
 
-`worker` takes one job at a time from `video_transcode_queue`, checks the upload with ffprobe, runs the FFmpeg HLS ladder (1080p 5000k, 720p 2800k, 480p 1400k, 360p 800k, AAC 128k, 4 s segments) and writes `master.m3u8`, the variant playlists, segments and a thumbnail to `transcoded-streams/{tenant_id}/{video_id}/hls/`. It reports `PROCESSING`, `COMPLETED` or `FAILED` on the `streamforge.status` exchange and acknowledges the job only after the output is uploaded.
+`worker` takes one job at a time from `video_transcode_queue`, checks the upload with ffprobe, runs the FFmpeg HLS ladder (1080p 5000k, 720p 2800k, 480p 1400k, 360p 800k, peaks capped at 1.07x; stereo AAC 128k; 4 s segments) and writes `master.m3u8`, the variant playlists, segments and a thumbnail to `transcoded-streams/{tenant_id}/{video_id}/hls/`. It reports `PROCESSING`, `COMPLETED` or `FAILED` on the `streamforge.status` exchange and acknowledges the job only after the output is uploaded.
 
 - A failed job has its partial output deleted and is retried; after 1 attempt + 3 retries it goes to `video_transcode_dlq`.
-- An upload that is not a valid video (or has no audio track) is marked `FAILED` at once, without retries.
+- An upload that is not a valid video is marked `FAILED` at once, without retries.
+- An upload without audio gets a silent stereo track; with several audio tracks, the first is used.
 - A duplicate job for a finished video is skipped.
 - `SIGTERM` lets the current job finish before the worker exits.
 - Limits: 2 CPUs, 1536 MiB (sized from measurements in `docs/results/worker-memory/`). Metrics on `:9100/metrics`, health on `:9100/health` (internal network only).

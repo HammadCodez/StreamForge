@@ -28,6 +28,17 @@ VIDEO_CODEC = "libx264"
 VIDEO_PRESET = "veryfast"
 AUDIO_CODEC = "aac"
 AUDIO_BITRATE_KBPS = 128
+# Stereo out (recorded deviation): A2's 128k spread over a 5.1 source is about 21 kbps per
+# channel, and lecture audio gains nothing from surround
+AUDIO_CHANNELS = 2
+# Uploads without audio get a silent stereo track (recorded deviation, replaces rejecting
+# them) so every variant keeps the same video+audio shape the master playlist declares
+SILENT_AUDIO_SOURCE = "anullsrc=r=48000:cl=stereo"
+# Capped VBR (recorded deviation): A2 sets only the average (-b:v), and measured peaks ran
+# 3x the label, which Hls.js reads as the variant's bandwidth. Common HLS practice:
+# maxrate 1.07x and VBV buffer 1.5x the target. Targets themselves are unchanged.
+MAXRATE_FACTOR = 1.07
+BUFSIZE_FACTOR = 1.5
 HLS_SEGMENT_SECONDS = 4
 # Keyframes every 2 s so 4 s segments line up across renditions for clean ABR switching
 KEYFRAME_INTERVAL_SECONDS = 2
@@ -67,6 +78,7 @@ class ProbeResult:
     duration_s: float
     width: int
     height: int
+    audio_tracks: int
 
 
 def probe(source: Path) -> ProbeResult:
@@ -98,10 +110,8 @@ def probe(source: Path) -> ProbeResult:
     video = next((s for s in streams if s.get("codec_type") == "video"), None)
     if video is None:
         raise InvalidInput("no video stream")
-    # A2's command maps the audio stream four times; without audio FFmpeg cannot run it.
-    # Rejected as invalid input; lecture uploads always carry audio.
-    if not any(s.get("codec_type") == "audio" for s in streams):
-        raise InvalidInput("no audio stream")
+    # No audio is accepted (a silent track is added at encode); several tracks are fine too
+    audio_tracks = sum(1 for s in streams if s.get("codec_type") == "audio")
     try:
         duration = float(info.get("format", {}).get("duration", 0))
     except (TypeError, ValueError):
@@ -112,11 +122,13 @@ def probe(source: Path) -> ProbeResult:
         duration_s=duration,
         width=int(video.get("width", 0)),
         height=int(video.get("height", 0)),
+        audio_tracks=audio_tracks,
     )
 
 
-def build_ffmpeg_args(source: Path) -> list[str]:
-    """The A2 §2.2 command, as an argument list. Output paths are relative to the run dir."""
+def build_ffmpeg_args(source: Path, info: ProbeResult) -> list[str]:
+    """The A2 §2.2 command plus the recorded deltas (first audio track only, stereo, silent
+    track when there is no audio, capped VBR). Output paths are relative to the run dir."""
     labels = [chr(ord("a") + i) for i in range(len(LADDER))]
     split = f"[0:v]split={len(LADDER)}" + "".join(f"[{label}]" for label in labels)
     scales = [
@@ -124,16 +136,25 @@ def build_ffmpeg_args(source: Path) -> list[str]:
         for i, (label, rung) in enumerate(zip(labels, LADDER, strict=True))
     ]
     args = [FFMPEG_BIN, *FFMPEG_RUNTIME_FLAGS, "-i", str(source)]
+    if info.audio_tracks:
+        audio = "0:a:0"  # first track only: "0:a" would map every track once per rung
+    else:
+        # Silence as long as the video; -t bounds the otherwise endless source
+        args += ["-f", "lavfi", "-t", f"{info.duration_s:.3f}", "-i", SILENT_AUDIO_SOURCE]
+        audio = "1:a:0"
     args += ["-filter_complex", ";".join([split, *scales])]
     for i in range(len(LADDER)):
         args += ["-map", f"[v{i}]"]
     for _ in LADDER:
-        args += ["-map", "0:a"]
+        args += ["-map", audio]
     args += ["-c:v", VIDEO_CODEC, "-preset", VIDEO_PRESET]
     for i, rung in enumerate(LADDER):
         args += [f"-b:v:{i}", f"{rung.bitrate_kbps}k"]
+    for i, rung in enumerate(LADDER):
+        args += [f"-maxrate:v:{i}", f"{round(rung.bitrate_kbps * MAXRATE_FACTOR)}k"]
+        args += [f"-bufsize:v:{i}", f"{round(rung.bitrate_kbps * BUFSIZE_FACTOR)}k"]
     args += ["-force_key_frames", f"expr:gte(t,n_forced*{KEYFRAME_INTERVAL_SECONDS})"]
-    args += ["-c:a", AUDIO_CODEC, "-b:a", f"{AUDIO_BITRATE_KBPS}k"]
+    args += ["-c:a", AUDIO_CODEC, "-b:a", f"{AUDIO_BITRATE_KBPS}k", "-ac", str(AUDIO_CHANNELS)]
     args += ["-f", "hls", "-hls_time", str(HLS_SEGMENT_SECONDS)]
     args += ["-hls_playlist_type", "vod", "-master_pl_name", MASTER_PLAYLIST]
     args += ["-var_stream_map", " ".join(f"v:{i},a:{i}" for i in range(len(LADDER)))]
@@ -160,12 +181,13 @@ def _run(args: list[str], cwd: Path, timeout_s: float, stderr_path: Path) -> Non
         raise TranscodeError(f"{Path(args[0]).name} exited {proc.returncode}: {tail}")
 
 
-def encode_hls(source: Path, out_dir: Path, duration_s: float, scratch: Path) -> None:
+def encode_hls(source: Path, out_dir: Path, info: ProbeResult, scratch: Path) -> None:
     """Single-pass encode of the whole ladder into out_dir (master + v0..v3)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     for i in range(len(LADDER)):
         (out_dir / f"v{i}").mkdir(exist_ok=True)
-    _run(build_ffmpeg_args(source), out_dir, encode_timeout_s(duration_s), scratch / "ffmpeg.err")
+    timeout_s = encode_timeout_s(info.duration_s)
+    _run(build_ffmpeg_args(source, info), out_dir, timeout_s, scratch / "ffmpeg.err")
 
 
 def make_thumbnail(source: Path, out_dir: Path, duration_s: float, scratch: Path) -> None:

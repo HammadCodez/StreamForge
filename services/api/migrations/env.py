@@ -4,10 +4,11 @@ import asyncio
 from logging.config import fileConfig
 
 from alembic import context
-from api.db import database_url
-from api.models import Base
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
+
+from api.db import database_url
+from api.models import Base
 
 if context.config.config_file_name is not None:
     fileConfig(context.config.config_file_name)

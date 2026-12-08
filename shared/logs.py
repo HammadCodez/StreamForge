@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 CONTEXT_FIELDS = (
     "video_id",
     "tenant_id",
+    "user_id",
     "worker_id",
     "worker_version",
     "container",

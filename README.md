@@ -33,6 +33,23 @@ On start, two one-shot containers prepare the stack and exit with code 0:
 
 - `broker-init` declares the RabbitMQ exchanges and queues (job queue with a 3-retry limit and a dead-letter queue, status events).
 - `storage-init` creates the `raw-uploads` and `transcoded-streams` buckets and attaches the upload notification.
+- `api-migrate` applies the database migrations (Alembic) before the API starts.
+
+## API
+
+FastAPI service behind the gateway at `http://localhost:8080/api/v1`. It is the only service that writes to PostgreSQL. Its internal routes and `/metrics` are not reachable through the gateway.
+
+There is no sign-up. An operator creates each university (tenant) and its first admin from the command line. The command prints a temporary password once:
+
+```bash
+docker compose exec api python -m api.tenant_cli create --name "NUST" \
+  --admin-email admin@nust.edu.pk --admin-name "Admin"
+docker compose exec api python -m api.tenant_cli delete --tenant-id <uuid>   # removes the tenant's rows
+```
+
+The admin signs in with `POST /api/v1/auth/login`. Until they choose a new password (`POST /api/v1/me/password`), every route except `/me` answers 403 `password_change_required`. Admins then add creators and viewers with `POST /api/v1/admin/users`, and each new user gets a one-time temporary password. Deactivating a user or changing their role takes effect on their next request, not when their token expires.
+
+The gateway limits sign-in to 10 requests a minute per client IP (burst 10) and upload-init to 30 a minute (burst 20).
 
 ## Transcode worker
 
@@ -143,6 +160,10 @@ python -m venv .venv && .venv/Scripts/pip install pytest ruff pyyaml pydantic py
 .venv/Scripts/python -m ruff check . && .venv/Scripts/python -m ruff format --check .
 .venv/Scripts/python -m pytest tests/unit
 
+# Integration tests: need the stack up (docker compose up -d) and the requests package.
+# They create test tenants and delete them afterwards. Wait a minute between runs (login rate limit).
+.venv/Scripts/python -m pytest tests/integration
+
 # Type checks run in a container on the services' Python version
 docker build -t streamforge-devtools -f infra/devtools/Dockerfile .
 docker run --rm -v "$PWD:/src:ro" streamforge-devtools
@@ -150,4 +171,4 @@ docker run --rm -v "$PWD:/src:ro" streamforge-devtools
 
 ## Status
 
-Infrastructure, transcode worker and Compose autoscaler. API, event-bridge, monitoring and frontend are being added.
+Infrastructure, transcode worker, Compose autoscaler and the API (auth and users so far). Uploads, event-bridge, playback, monitoring and frontend are being added.

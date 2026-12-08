@@ -11,6 +11,7 @@ RUN pip install --no-cache-dir --default-timeout=120 --root-user-action=ignore \
         pydantic==2.12.5 pydantic-settings==2.12.0 prometheus-client==0.23.1 \
         fastapi==0.165.2 "sqlalchemy[asyncio]==2.1.10" alembic==1.20.1 aio-pika==10.2.3 \
         pyjwt==2.15.1 bcrypt==5.1.0 httpx==0.29.0 \
+        requests==2.34.2 types-requests==2.33.0.20261030 \
     && useradd --uid 10005 --no-create-home dev
 
 WORKDIR /src

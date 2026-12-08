@@ -12,6 +12,7 @@ from sqlalchemy import text
 from starlette.routing import Match
 
 from api.db import engine
+from api.routes import admin_users, auth
 from shared.logs import configure_logging
 
 log = logging.getLogger("api")
@@ -36,6 +37,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="StreamForge API", lifespan=lifespan, docs_url=None, redoc_url=None)
+app.include_router(auth.router, prefix=API_PREFIX)
+app.include_router(admin_users.router, prefix=API_PREFIX)
 
 
 def route_template(request: Request) -> str:

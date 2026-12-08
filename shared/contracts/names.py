@@ -1,0 +1,41 @@
+"""Names shared by every service: buckets, exchanges, queues, routing keys.
+
+Defined once here. infra/rabbitmq/init/broker_init.py declares the RabbitMQ
+topology from these values; services declare passively and never redefine them.
+"""
+
+from typing import Final
+
+# Object storage buckets (A2 §2.3)
+RAW_BUCKET: Final = "raw-uploads"
+HLS_BUCKET: Final = "transcoded-streams"
+
+# Jobs: event-bridge publishes, workers consume (A2 §2.4)
+JOBS_EXCHANGE: Final = "streamforge.jobs"
+JOBS_QUEUE: Final = "video_transcode_queue"
+JOBS_ROUTING_KEY: Final = "video.transcode"
+
+# A job redelivered past this many times is dead-lettered (FR-6)
+JOBS_DELIVERY_LIMIT: Final = 3
+
+# Dead letters
+DLX_EXCHANGE: Final = "streamforge.dlx"
+DLQ_QUEUE: Final = "video_transcode_dlq"
+
+# Status events: workers publish, the API consumes and records (database per service)
+STATUS_EXCHANGE: Final = "streamforge.status"
+STATUS_QUEUE: Final = "api_status_events"
+STATUS_ROUTING_PATTERN: Final = "video.status.#"
+
+# Queue arguments. A queue redeclared with different arguments is refused by the
+# broker, so every declaration must use these exact dicts.
+QUORUM: Final[dict[str, object]] = {"x-queue-type": "quorum"}
+JOBS_QUEUE_ARGUMENTS: Final[dict[str, object]] = {
+    **QUORUM,
+    "x-delivery-limit": JOBS_DELIVERY_LIMIT,
+    "x-dead-letter-exchange": DLX_EXCHANGE,
+    # at-least-once: the dead letter is confirmed by the DLQ before it leaves the job queue
+    "x-dead-letter-strategy": "at-least-once",
+    # at-least-once dead-lettering requires reject-publish overflow
+    "x-overflow": "reject-publish",
+}

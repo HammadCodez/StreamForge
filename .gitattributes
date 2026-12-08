@@ -1,0 +1,11 @@
+# Linux containers are built from this Windows checkout: force LF everywhere.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.gif binary
+*.mp4 binary
+*.mov binary
+*.mkv binary
+*.ts binary
+*.pdf binary

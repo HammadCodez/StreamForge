@@ -1,0 +1,170 @@
+# StreamForge: local stack. Only the gateway is published to the network;
+# management consoles are bound to 127.0.0.1 for the demo.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:16.16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+    logging: *logging
+    networks: [internal]
+
+  rabbitmq:
+    image: rabbitmq:4.3.8-management-alpine
+    # Run as the image's rabbitmq user so the healthcheck (docker exec) does too.
+    # As root, an early rabbitmq-diagnostics call creates a root-owned
+    # .erlang.cookie in the data volume and the broker then cannot start.
+    user: "100:101"
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+    volumes:
+      - rabbitmqdata:/var/lib/rabbitmq
+      - ./infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/conf.d/20-streamforge.conf:ro
+      - ./infra/rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+    ports:
+      - "127.0.0.1:15672:15672"   # management console, this machine only
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512M }
+    logging: *logging
+    networks: [internal]
+
+  rustfs:
+    image: rustfs/rustfs:1.0.7
+    environment:
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ADDRESS: 0.0.0.0:9001
+      # Upload events -> event-bridge webhook (A2 §2.4)
+      RUSTFS_NOTIFY_ENABLE: "true"
+      RUSTFS_NOTIFY_WEBHOOK_ENABLE_PRIMARY: "on"
+      RUSTFS_NOTIFY_WEBHOOK_ENDPOINT_PRIMARY: http://event-bridge:8001/events
+      RUSTFS_NOTIFY_WEBHOOK_AUTH_TOKEN_PRIMARY: ${RUSTFS_WEBHOOK_TOKEN}
+      # RustFS refuses outbound calls to Docker service names unless allow-listed
+      RUSTFS_OUTBOUND_ALLOW_ORIGINS: http://event-bridge:8001
+    volumes:
+      - rustfsdata:/data
+    ports:
+      - "127.0.0.1:9001:9001"   # console, this machine only
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512M }
+    logging: *logging
+    networks: [internal]
+
+  # One-shot: exchanges, queues, bindings from shared/contracts. Exits 0 when done.
+  broker-init:
+    build:
+      context: .
+      dockerfile: infra/rabbitmq/init/Dockerfile
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+    restart: "no"
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 128M }
+    logging: *logging
+    networks: [internal]
+
+  # One-shot: buckets, lifecycle rule, upload notification. Exits 0 when done.
+  storage-init:
+    build:
+      context: .
+      dockerfile: infra/rustfs/init/Dockerfile
+    environment:
+      S3_ENDPOINT: http://rustfs:9000
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY}
+      WEBHOOK_QUEUE_ARN: ${WEBHOOK_QUEUE_ARN:-arn:rustfs:sqs::primary:webhook}
+    depends_on:
+      rustfs: { condition: service_healthy }
+    restart: "no"
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 128M }
+    logging: *logging
+    networks: [internal]
+
+  gateway:
+    image: nginx:1.30.8-alpine
+    user: "101:101"   # nginx user from the image, non-root
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 64M }
+    logging: *logging
+    networks: [internal]
+
+  # SPIKE ONLY (profile "spike"): prints webhook deliveries. Replaced by the
+  # real event-bridge service, which takes over this name and port.
+  event-bridge:
+    profiles: ["spike"]
+    image: python:3.12.11-slim
+    user: "10003:10003"
+    command: ["python", "/app/webhook_receiver.py"]
+    environment:
+      WEBHOOK_TOKEN: ${RUSTFS_WEBHOOK_TOKEN}
+    volumes:
+      - ./infra/spike/webhook_receiver.py:/app/webhook_receiver.py:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8001/', method='HEAD'))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 64M }
+    logging: *logging
+    networks: [internal]
+
+networks:
+  internal:
+
+volumes:
+  pgdata:
+  rabbitmqdata:
+  rustfsdata:

@@ -232,7 +232,7 @@ class Worker:
                     info = probe(source)
                 encode_started = time.monotonic()
                 with stage("transcode", video_id):
-                    encode_hls(source, out_dir, info.duration_s, scratch)
+                    encode_hls(source, out_dir, info, scratch)
                 with stage("thumbnail", video_id):
                     make_thumbnail(source, out_dir, info.duration_s, scratch)
                 transcode_seconds = time.monotonic() - encode_started

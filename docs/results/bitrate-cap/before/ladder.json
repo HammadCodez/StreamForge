@@ -1,0 +1,109 @@
+{
+  "clip": "bbb-30s.mp4",
+  "duration_s": 30.07,
+  "encode_s": 130.2,
+  "command": [
+    "-nostdin",
+    "-hide_banner",
+    "-loglevel",
+    "warning",
+    "-y",
+    "-i",
+    "/samples/bbb-30s.mp4",
+    "-filter_complex",
+    "[0:v]split=4[a][b][c][d];[a]scale=-2:1080[v0];[b]scale=-2:720[v1];[c]scale=-2:480[v2];[d]scale=-2:360[v3]",
+    "-map",
+    "[v0]",
+    "-map",
+    "[v1]",
+    "-map",
+    "[v2]",
+    "-map",
+    "[v3]",
+    "-map",
+    "0:a",
+    "-map",
+    "0:a",
+    "-map",
+    "0:a",
+    "-map",
+    "0:a",
+    "-c:v",
+    "libx264",
+    "-preset",
+    "veryfast",
+    "-b:v:0",
+    "5000k",
+    "-b:v:1",
+    "2800k",
+    "-b:v:2",
+    "1400k",
+    "-b:v:3",
+    "800k",
+    "-force_key_frames",
+    "expr:gte(t,n_forced*2)",
+    "-c:a",
+    "aac",
+    "-b:a",
+    "128k",
+    "-f",
+    "hls",
+    "-hls_time",
+    "4",
+    "-hls_playlist_type",
+    "vod",
+    "-master_pl_name",
+    "master.m3u8",
+    "-var_stream_map",
+    "v:0,a:0 v:1,a:1 v:2,a:2 v:3,a:3",
+    "-hls_segment_filename",
+    "v%v/seg_%03d.ts",
+    "v%v/index.m3u8"
+  ],
+  "variants": [
+    {
+      "resolution": "1920x1080",
+      "declared_bandwidth_kbps": 16852,
+      "declared_average_kbps": 6198,
+      "segment_average_kbps": 6289,
+      "segment_peak_kbps": 16852,
+      "segments": 8,
+      "audio_channels": [
+        6
+      ]
+    },
+    {
+      "resolution": "1280x720",
+      "declared_bandwidth_kbps": 8628,
+      "declared_average_kbps": 3488,
+      "segment_average_kbps": 3556,
+      "segment_peak_kbps": 8628,
+      "segments": 8,
+      "audio_channels": [
+        6
+      ]
+    },
+    {
+      "resolution": "854x480",
+      "declared_bandwidth_kbps": 3972,
+      "declared_average_kbps": 1826,
+      "segment_average_kbps": 1838,
+      "segment_peak_kbps": 3972,
+      "segments": 8,
+      "audio_channels": [
+        6
+      ]
+    },
+    {
+      "resolution": "640x360",
+      "declared_bandwidth_kbps": 2171,
+      "declared_average_kbps": 1104,
+      "segment_average_kbps": 1110,
+      "segment_peak_kbps": 2171,
+      "segments": 8,
+      "audio_channels": [
+        6
+      ]
+    }
+  ]
+}

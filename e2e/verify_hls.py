@@ -7,6 +7,7 @@ FFmpeg and boto3):
 """
 
 import argparse
+import json
 import logging
 import subprocess  # noqa: S404  # local ffmpeg/ffprobe with fixed arguments
 import sys
@@ -18,7 +19,7 @@ from shared.contracts.messages import hls_prefix
 from shared.contracts.names import HLS_BUCKET
 from worker.settings import Settings
 from worker.storage import Storage
-from worker.transcode import FFMPEG_BIN, FFPROBE_BIN, LADDER, MASTER_PLAYLIST
+from worker.transcode import AUDIO_CHANNELS, FFMPEG_BIN, FFPROBE_BIN, LADDER, MASTER_PLAYLIST
 
 log = logging.getLogger("verify_hls")
 DECODE_TIMEOUT_S = 600
@@ -68,18 +69,31 @@ def main() -> int:
                 timeout=DECODE_TIMEOUT_S,
                 check=False,
             )
+            # Each rendition must carry exactly one audio stream, stereo. JSON: csv output
+            # lists a .ts file's streams twice (program and top level)
+            audio = subprocess.run(  # noqa: S603
+                [FFPROBE_BIN, "-v", "error", "-select_streams", "a"]
+                + ["-show_entries", "stream=channels", "-of", "json"]
+                + [str(root / f"v{i}" / "seg_000.ts")],
+                capture_output=True,
+                text=True,
+                timeout=DECODE_TIMEOUT_S,
+                check=False,
+            )
+            channels = [s["channels"] for s in json.loads(audio.stdout or "{}").get("streams", [])]
             playlist = (root / f"v{i}" / "index.m3u8").read_text()
             durations = [
                 float(line.split(":")[1].rstrip(","))
                 for line in playlist.splitlines()
                 if line.startswith("#EXTINF:")
             ]
-            ok = proc.returncode == 0 and not proc.stderr.strip()
+            ok = proc.returncode == 0 and not proc.stderr.strip() and channels == [AUDIO_CHANNELS]
             failures += 0 if ok else 1
             log.info(
-                "v%d %s: decode %s, %d segments, durations %s",
+                "v%d %s: audio channels %s, decode %s, %d segments, durations %s",
                 i,
                 (probe.stdout.split() or ["?"])[0],
+                channels,
                 "ok" if ok else f"FAILED {proc.stderr[-300:]}",
                 len(durations),
                 [round(d, 2) for d in durations],

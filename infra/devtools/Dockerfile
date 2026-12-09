@@ -17,5 +17,5 @@ RUN pip install --no-cache-dir --default-timeout=120 --root-user-action=ignore \
 WORKDIR /src
 USER dev
 # Each service's package root is on the path, the way its image lays it out
-ENV MYPYPATH=/src/services/worker:/src/services/autoscaler:/src/services/api
-CMD ["python", "-m", "mypy", "--cache-dir", "/tmp/mypy", "shared", "infra", "services/worker/worker", "services/autoscaler/autoscaler", "services/api/api", "services/api/migrations", "tests", "e2e"]
+ENV MYPYPATH=/src/services/worker:/src/services/autoscaler:/src/services/api:/src/services/event-bridge
+CMD ["python", "-m", "mypy", "--cache-dir", "/tmp/mypy", "shared", "infra", "services/worker/worker", "services/autoscaler/autoscaler", "services/api/api", "services/api/migrations", "services/event-bridge/bridge", "tests", "e2e"]

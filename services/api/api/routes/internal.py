@@ -12,7 +12,7 @@ from sqlalchemy import select
 from api.deps import Session
 from api.errors import UNAUTHENTICATED, api_error
 from api.models import Video, VideoStatus
-from api.pipeline import advance, job_for, normalise_etag
+from api.pipeline import advance, claim
 from api.settings import get_settings
 from shared.contracts.internal import (
     CLAIM_PATH,
@@ -53,13 +53,11 @@ async def claim_upload(body: UploadClaim, session: Session) -> ClaimResult:
         # Deleted before the event arrived (D6), or an object the API never issued
         return ClaimResult(action=ClaimAction.IGNORE)
     ctx = {"video_id": str(video.id), "tenant_id": str(video.tenant_id)}
-    # Idempotency check: anything past PENDING was already claimed (a repeated webhook)
-    if video.status != VideoStatus.PENDING:
+    job = claim(session, video, body.etag)
+    if job is None:
+        # Already claimed: a repeated or replayed webhook
         log.info("duplicate upload event ignored", extra=ctx)
         return ClaimResult(action=ClaimAction.DUPLICATE)
-    video.etag = normalise_etag(body.etag)
-    advance(session, video, VideoStatus.UPLOADED)
-    job = job_for(video)
     await session.commit()
     log.info("upload claimed", extra=ctx)
     return ClaimResult(action=ClaimAction.PUBLISH, job=job)

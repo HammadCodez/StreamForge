@@ -43,6 +43,17 @@ def normalise_etag(etag: str) -> str:
     return etag.strip().strip('"')
 
 
+def claim(session: AsyncSession, video: Video, etag: str) -> TranscodeJob | None:
+    """The upload happened: PENDING -> UPLOADED, and the job to publish. None if the video
+    was already claimed. Idempotency check for FR-3: callers hold the row lock, so of two
+    deliveries of the same event only one sees PENDING."""
+    if video.status != VideoStatus.PENDING:
+        return None
+    video.etag = normalise_etag(etag)
+    advance(session, video, VideoStatus.UPLOADED)
+    return job_for(video)
+
+
 def job_for(video: Video) -> TranscodeJob:
     """The job message for a video (published by the bridge, or by the API on retry and
     reconciliation). enqueued_at is now, so the worker's queue-wait figure is honest."""

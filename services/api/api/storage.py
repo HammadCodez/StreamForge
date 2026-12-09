@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 import boto3
 from botocore.config import Config
+from botocore.exceptions import ClientError
 from starlette.concurrency import run_in_threadpool
 
 from api.settings import get_settings
@@ -70,6 +71,20 @@ def presign_upload(key: str, size_bytes: int) -> str:
         Params={"Bucket": RAW_BUCKET, "Key": key, "ContentLength": size_bytes},
         ExpiresIn=PRESIGN_TTL_S,
     )
+
+
+def _object_etag_sync(key: str) -> str | None:
+    try:
+        return internal().head_object(Bucket=RAW_BUCKET, Key=key)["ETag"]
+    except ClientError as exc:
+        if exc.response.get("Error", {}).get("Code") in ("404", "NoSuchKey", "NotFound"):
+            return None
+        raise
+
+
+async def raw_object_etag(key: str) -> str | None:
+    """ETag of an uploaded original, or None if nothing was uploaded."""
+    return await run_in_threadpool(_object_etag_sync, key)
 
 
 def _delete_video_sync(raw_key: str | None, hls_prefix: str) -> int:

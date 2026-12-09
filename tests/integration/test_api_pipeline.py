@@ -173,9 +173,8 @@ def test_dead_letter_fails_the_video_and_retry_requeues_it(
     cannot; the retried job really runs, and a non-video then fails without a retry."""
     video = new_video(creator_a, created)
     video_id = video["video_id"]
-    put = requests.put(video["upload_url"], data=os.urandom(1000), timeout=HTTP_TIMEOUT_S)
-    assert put.status_code == 200
-    job = claim(creator_a, video_id, etag=put.headers["ETag"])["job"]
+    # Played as the bridge before any object exists, so no real webhook can race it
+    job = claim(creator_a, video_id)["job"]
     in_api("queued", video_id)
     send(creator_a, video_id, JobStatus.PROCESSING, delivery_count=3)
     in_api("dead_letter", json.dumps(job), "delivery_limit")
@@ -183,6 +182,11 @@ def test_dead_letter_fails_the_video_and_retry_requeues_it(
     failed = wait_for(creator_a, video_id, "FAILED", EVENT_TIMEOUT_S)
     assert failed["status"] == "FAILED"
     assert failed["retryable"] is True
+
+    # Now the original lands in storage (random bytes). Its real webhook reaches the
+    # bridge, whose claim finds the video already past PENDING: no job from that
+    put = requests.put(video["upload_url"], data=os.urandom(1000), timeout=HTTP_TIMEOUT_S)
+    assert put.status_code == 200
 
     assert call("POST", f"/videos/{video_id}/retry", admin_b.token).status_code == 404
     retried = call("POST", f"/videos/{video_id}/retry", creator_a.token)

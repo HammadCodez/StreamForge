@@ -6,6 +6,8 @@ reaches what only the Compose network can reach. Never shipped in an image.
     python - status '<StatusEvent json>'     publishes to the status exchange
     python - dead_letter '<TranscodeJob json>' <reason>   copy straight to the API's queue
     python - minutes <tenant_id>             -> transcode minutes metered this month
+    python - hls <prefix>                    -> json list of HLS object keys under it
+    python - recover <minutes_ahead>         -> lost uploads recovered, clock shifted ahead
 """
 
 import asyncio
@@ -13,17 +15,19 @@ import json
 import os
 import sys
 import urllib.request
-from datetime import date
+from datetime import date, timedelta
 
 import aio_pika
 from sqlalchemy import select
 
-from api.broker import amqp_url
+from api.broker import Broker, amqp_url
 from api.db import engine, sessions
 from api.models import UsageRecord
+from api.reconcile import recover_lost_uploads
+from api.storage import internal as s3_internal
 from shared.contracts.internal import CLAIM_PATH, QUEUED_PATH
-from shared.contracts.messages import StatusEvent, status_routing_key
-from shared.contracts.names import API_DEAD_LETTER_QUEUE, STATUS_EXCHANGE
+from shared.contracts.messages import StatusEvent, status_routing_key, utc_now
+from shared.contracts.names import API_DEAD_LETTER_QUEUE, HLS_BUCKET, STATUS_EXCHANGE
 
 API = "http://127.0.0.1:8000"
 TIMEOUT_S = 10
@@ -77,6 +81,19 @@ async def minutes(tenant_id: str) -> float:
     return float(value or 0.0)
 
 
+async def recover(minutes_ahead: int) -> int:
+    """The reconciler's lost-upload pass as if `minutes_ahead` had passed. Publish-only
+    broker: the live API's consumers keep consuming; this does not compete with them."""
+    broker = Broker()
+    broker.connection = await aio_pika.connect_robust(amqp_url(), timeout=TIMEOUT_S)
+    broker.publish_channel = await broker.connection.channel(publisher_confirms=True)
+    try:
+        return await recover_lost_uploads(broker, now=utc_now() + timedelta(minutes=minutes_ahead))
+    finally:
+        await broker.connection.close()
+        await engine().dispose()
+
+
 def main() -> None:
     command, arg = sys.argv[1], sys.argv[2]
     if command == "claim":
@@ -89,6 +106,14 @@ def main() -> None:
     elif command == "dead_letter":
         death = [{"reason": sys.argv[3], "queue": "video_transcode_queue", "count": 1}]
         asyncio.run(publish("", API_DEAD_LETTER_QUEUE, arg.encode(), {"x-death": death}))
+    elif command == "hls":
+        pages = (
+            s3_internal().get_paginator("list_objects_v2").paginate(Bucket=HLS_BUCKET, Prefix=arg)
+        )
+        keys = [o["Key"] for page in pages for o in page.get("Contents", [])]
+        sys.stdout.write(json.dumps(keys))
+    elif command == "recover":
+        sys.stdout.write(str(asyncio.run(recover(int(arg)))))
     elif command == "minutes":
         sys.stdout.write(str(asyncio.run(minutes(arg))))
     else:

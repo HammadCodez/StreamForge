@@ -268,25 +268,31 @@ services:
     logging: *logging
     networks: [internal]
 
-  # SPIKE ONLY (profile "spike"): prints webhook deliveries. Replaced by the
-  # real event-bridge service, which takes over this name and port.
+  # RustFS upload webhook -> claim via the API -> one transcode job (A2 §2.4). Stateless;
+  # holds no database and no storage credentials. RustFS's webhook target is this name and port.
   event-bridge:
-    profiles: ["spike"]
-    image: python:3.12.11-slim
-    user: "10003:10003"
-    command: ["python", "/app/webhook_receiver.py"]
+    build:
+      context: .
+      dockerfile: services/event-bridge/Dockerfile
     environment:
-      WEBHOOK_TOKEN: ${RUSTFS_WEBHOOK_TOKEN}
-    volumes:
-      - ./infra/spike/webhook_receiver.py:/app/webhook_receiver.py:ro
+      RUSTFS_WEBHOOK_TOKEN: ${RUSTFS_WEBHOOK_TOKEN}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN}
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+      broker-init: { condition: service_completed_successfully }
+      api: { condition: service_healthy }
+    restart: unless-stopped
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request,sys; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8001/', method='HEAD'))"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
     deploy:
       resources:
-        limits: { cpus: "0.25", memory: 64M }
+        limits: { cpus: "0.25", memory: 128M }
     logging: *logging
     networks: [internal]
 

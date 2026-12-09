@@ -37,12 +37,13 @@ def unique_email(label: str) -> str:
     return f"{label}-{uuid.uuid4().hex[:8]}@example.test"
 
 
-def api_container(*argv: str, stdin: str | None = None) -> str:
-    """Run a command in the api container (it holds the storage credentials); stdout."""
+def api_container(*argv: str, stdin: str | None = None, service: str = "api") -> str:
+    """Run a command in a stack container (default: api, which holds the storage
+    credentials); returns stdout."""
     docker = shutil.which("docker")
     assert docker, "docker CLI not found"
     out = subprocess.run(  # noqa: S603  # fixed argv, no shell
-        [docker, "compose", "exec", "-T", "api", *argv],
+        [docker, "compose", "exec", "-T", service, *argv],
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -51,6 +52,15 @@ def api_container(*argv: str, stdin: str | None = None) -> str:
         check=True,
     )
     return out.stdout
+
+
+def stack(*args: str) -> None:
+    """docker compose <args> for the stack (stop/start a service in a test)."""
+    docker = shutil.which("docker")
+    assert docker, "docker CLI not found"
+    subprocess.run(  # noqa: S603  # fixed argv, no shell
+        [docker, "compose", *args], cwd=ROOT, capture_output=True, timeout=CLI_TIMEOUT_S, check=True
+    )
 
 
 def tenant_cli(*args: str) -> dict[str, str]:
@@ -76,6 +86,16 @@ IN_API = Path(__file__).with_name("in_api.py").read_text(encoding="utf-8")
 def in_api(*args: str) -> str:
     """Run tests/integration/in_api.py inside the api container (see its docstring)."""
     return api_container("python", "-", *args, stdin=IN_API)
+
+
+IN_BRIDGE = Path(__file__).with_name("in_bridge.py").read_text(encoding="utf-8")
+
+
+def post_webhook(auth: str, body: str) -> tuple[int, str]:
+    """POST a webhook to the bridge from inside its container. auth: token|none|wrong."""
+    out = api_container("python", "-", "post", auth, body, stdin=IN_BRIDGE, service="event-bridge")
+    code, _, text = out.partition(" ")
+    return int(code), text
 
 
 def call(

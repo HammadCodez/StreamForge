@@ -51,6 +51,22 @@ The admin signs in with `POST /api/v1/auth/login`. Until they choose a new passw
 
 The gateway limits sign-in to 10 requests a minute per client IP (burst 10) and upload-init to 30 a minute (burst 20).
 
+## Uploads and the event-bridge
+
+1. The browser asks the API for an upload URL with `POST /api/v1/videos/upload-init`. The video is created as `PENDING`, and the response holds a presigned PUT that is valid for 15 minutes.
+2. The browser uploads the file straight to storage through the gateway (`/raw-uploads/...`). The file never passes through the API. The file size is part of the signature, so storage refuses a body larger or smaller than the size declared at upload-init. The gateway allows only PUT on that path.
+3. RustFS sends an `s3:ObjectCreated` webhook to `event-bridge`, with a bearer token. The bridge asks the API to claim the upload, and the API locks the video's row. Only the first claim of a `PENDING` video is told to publish, so a repeated or replayed webhook still makes one job. The bridge publishes the job with publisher confirms and the video becomes `QUEUED`.
+4. The worker's status events are recorded by the API: `PROCESSING`, then `COMPLETED` or `FAILED`. Statuses only move forward.
+
+Safety nets:
+
+- **Bridge or API down:** if the bridge answers 503, RustFS redelivers the webhook (about every 9 s, measured), and it keeps events it could not deliver.
+- **Reconciliation:** the API checks every minute.
+  - A video stuck in `UPLOADED` for 10 minutes is published again.
+  - A `PENDING` video whose file is in storage after its upload URL has expired had its webhook lost, so it is claimed and published.
+  - An upload not finished within 24 hours is marked `FAILED`.
+- **Dead letters:** a job that exhausts its retries is copied to `api_dead_letters`, and the API marks its video `FAILED`. The creator can retry it with `POST /api/v1/videos/{id}/retry`. Retry is refused for files that are not videos.
+
 ## Transcode worker
 
 `worker` takes one job at a time from `video_transcode_queue`, checks the upload with ffprobe, runs the FFmpeg HLS ladder (1080p 5000k, 720p 2800k, 480p 1400k, 360p 800k, peaks capped at 1.07x; stereo AAC 128k; 4 s segments) and writes `master.m3u8`, the variant playlists, segments and a thumbnail to `transcoded-streams/{tenant_id}/{video_id}/hls/`. It reports `PROCESSING`, `COMPLETED` or `FAILED` on the `streamforge.status` exchange and acknowledges the job only after the output is uploaded.
@@ -171,4 +187,4 @@ docker run --rm -v "$PWD:/src:ro" streamforge-devtools
 
 ## Status
 
-Infrastructure, transcode worker, Compose autoscaler and the API (auth and users so far). Uploads, event-bridge, playback, monitoring and frontend are being added.
+Infrastructure, transcode worker, Compose autoscaler, API and event-bridge: a real clip goes from browser upload to a completed HLS ladder. Playback through the edge cache, monitoring and the frontend are being added.

@@ -15,7 +15,13 @@ from pathlib import Path
 import pytest
 
 from e2e import pipeline
-from shared.contracts.messages import JobStatus, StatusEvent, TranscodeJob, hls_prefix
+from shared.contracts.messages import (
+    INVALID_INPUT_ERROR_PREFIX,
+    JobStatus,
+    StatusEvent,
+    TranscodeJob,
+    hls_prefix,
+)
 from shared.contracts.names import HLS_BUCKET
 
 CLIP = Path(os.environ.get("E2E_CLIP", "/samples/bbb-30s.mp4"))
@@ -80,7 +86,7 @@ def test_non_video_upload_is_rejected_before_ffmpeg_runs() -> None:
         pipeline.publish(job)
         events = pipeline.wait_for_status(job.video_id, JobStatus.FAILED, FAST_TIMEOUT_S)
         failed = events[-1]
-        assert failed.error and failed.error.startswith("invalid input")
+        assert failed.error and failed.error.startswith(INVALID_INPUT_ERROR_PREFIX)
         assert pipeline.worker_metric(STAGE, 'stage="transcode"') == transcodes_before
         # Deterministic failure: acked, not retried, not dead-lettered
         assert failed.delivery_count == 0

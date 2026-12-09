@@ -21,7 +21,15 @@ import boto3
 import pika
 from botocore.client import Config
 
-from shared.contracts.messages import StatusEvent, TranscodeJob, hls_prefix, utc_now, video_prefix
+from shared.contracts.messages import (
+    StatusEvent,
+    TranscodeJob,
+    hls_prefix,
+    utc_now,
+)
+from shared.contracts.messages import (
+    raw_key as default_raw_key,
+)
 from shared.contracts.names import (
     DLQ_QUEUE,
     HLS_BUCKET,
@@ -71,7 +79,7 @@ def new_job(raw_key: str | None = None) -> TranscodeJob:
         video_id=video_id,
         tenant_id=tenant_id,
         raw_bucket=RAW_BUCKET,
-        raw_key=raw_key or f"{video_prefix(tenant_id, video_id)}source",
+        raw_key=raw_key or default_raw_key(tenant_id, video_id),
         etag="e2e",
         enqueued_at=utc_now(),
     )

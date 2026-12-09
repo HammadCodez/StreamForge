@@ -11,6 +11,7 @@ import sys
 import pika
 
 from shared.contracts.names import (
+    API_DEAD_LETTER_QUEUE,
     DLQ_QUEUE,
     DLX_EXCHANGE,
     JOBS_EXCHANGE,
@@ -38,6 +39,8 @@ def declare_topology(channel: pika.adapters.blocking_connection.BlockingChannel)
     # DLQ first, so the job queue's dead-letter target exists before jobs can fail
     channel.queue_declare(DLQ_QUEUE, durable=True, arguments=dict(QUORUM))
     channel.queue_bind(DLQ_QUEUE, DLX_EXCHANGE)
+    channel.queue_declare(API_DEAD_LETTER_QUEUE, durable=True, arguments=dict(QUORUM))
+    channel.queue_bind(API_DEAD_LETTER_QUEUE, DLX_EXCHANGE)
 
     channel.queue_declare(JOBS_QUEUE, durable=True, arguments=dict(JOBS_QUEUE_ARGUMENTS))
     channel.queue_bind(JOBS_QUEUE, JOBS_EXCHANGE, routing_key=JOBS_ROUTING_KEY)

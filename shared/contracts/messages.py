@@ -14,6 +14,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 # Longest error text carried in a status event; FFmpeg stderr tails can be huge
 MAX_ERROR_CHARS = 2000
+# A FAILED event whose error starts with this was rejected by validation (ffprobe): retrying
+# cannot fix it, so the API does not offer a retry (D5)
+INVALID_INPUT_ERROR_PREFIX = "invalid input: "
 
 
 def utc_now() -> datetime:
@@ -88,6 +91,12 @@ def status_routing_key(status: JobStatus) -> str:
 def video_prefix(tenant_id: UUID, video_id: UUID) -> str:
     """Object key prefix for one video; tenant first, for isolation and metering (A2 §2.3)."""
     return f"{tenant_id}/{video_id}/"
+
+
+def raw_key(tenant_id: UUID, video_id: UUID) -> str:
+    """Where the uploaded original lives in the raw-uploads bucket. Built by the server from
+    ids, never from the user's file name (CLAUDE §7.3)."""
+    return f"{video_prefix(tenant_id, video_id)}source"
 
 
 def hls_prefix(tenant_id: UUID, video_id: UUID) -> str:

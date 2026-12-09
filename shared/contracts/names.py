@@ -21,6 +21,10 @@ JOBS_DELIVERY_LIMIT: Final = 3
 # Dead letters
 DLX_EXCHANGE: Final = "streamforge.dlx"
 DLQ_QUEUE: Final = "video_transcode_dlq"
+# The API's own copy of every dead letter (the DLX is a fanout). A worker killed on its
+# last delivery publishes no FAILED event; this copy is how the API still marks the video
+# FAILED, while the DLQ above keeps the message for operators and the DLQ panel.
+API_DEAD_LETTER_QUEUE: Final = "api_dead_letters"
 
 # Status events: workers publish, the API consumes and records (database per service)
 STATUS_EXCHANGE: Final = "streamforge.status"

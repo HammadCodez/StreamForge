@@ -28,6 +28,7 @@ from pika.spec import Basic, BasicProperties
 from pydantic import ValidationError
 
 from shared.contracts.messages import (
+    INVALID_INPUT_ERROR_PREFIX,
     MAX_ERROR_CHARS,
     JobStatus,
     Rendition,
@@ -296,7 +297,9 @@ class Worker:
             elif isinstance(exc, InvalidInput):
                 # Deterministic: a corrupt or non-video upload fails the same way every time,
                 # so it is FAILED at once and acked rather than burning three more attempts
-                self.publish(job, JobStatus.FAILED, count, error=f"invalid input: {exc}")
+                self.publish(
+                    job, JobStatus.FAILED, count, error=f"{INVALID_INPUT_ERROR_PREFIX}{exc}"
+                )
                 self.jobs_ch.basic_ack(tag)
                 metrics.JOBS.labels("invalid").inc()
                 log.warning("job rejected by validation: %s", exc, extra=ctx)

@@ -7,8 +7,9 @@ from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
-from api.models import Role
+from api.models import Role, VideoStatus
 from api.security import BCRYPT_MAX_BYTES, MIN_PASSWORD_CHARS
+from api.storage import MAX_UPLOAD_BYTES
 
 # Deliberately loose: one @, a dot in the domain, no spaces. Real proof is the admin's
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -92,3 +93,109 @@ class UserWithPassword(BaseModel):
 
     user: UserOut
     temporary_password: str
+
+
+# --- Videos ---------------------------------------------------------------------------
+
+MAX_TITLE_CHARS = 300
+MAX_FILENAME_CHARS = 300
+
+
+def _display_filename(value: str) -> str:
+    """Keep only the last path component. Display only: storage keys are built from ids."""
+    name = value.replace("\\", "/").rsplit("/", 1)[-1].strip()
+    if not name:
+        raise ValueError("file name is empty")
+    return name
+
+
+Title = Annotated[str, Field(min_length=1, max_length=MAX_TITLE_CHARS)]
+
+
+class UploadInitRequest(_Body):
+    title: Title
+    filename: Annotated[
+        str, Field(max_length=MAX_FILENAME_CHARS), AfterValidator(_display_filename)
+    ]
+    # FR-2: up to 5 GB; also enforced by the signed Content-Length
+    size_bytes: int = Field(gt=0, le=MAX_UPLOAD_BYTES)
+    content_type: str = Field(max_length=100)
+
+
+class UploadInitResponse(BaseModel):
+    video_id: uuid.UUID
+    upload_url: str
+    method: str = "PUT"
+    expires_in: int
+    status: VideoStatus
+
+
+class UpdateVideoRequest(_Body):
+    title: Title
+
+
+class VideoSummary(BaseModel):
+    id: uuid.UUID
+    title: str
+    original_filename: str
+    status: VideoStatus
+    owner_id: uuid.UUID
+    owner_name: str
+    duration_s: float | None
+    size_bytes: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class VideoPage(BaseModel):
+    items: list[VideoSummary]
+    total: int
+    page: int
+    page_size: int
+
+
+class StatusStep(BaseModel):
+    """One entry of the S22 stepper: the status and when it was entered (G1)."""
+
+    status: VideoStatus
+    at: datetime
+
+
+class AttemptOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    attempt: int
+    worker_id: str | None
+    started_at: datetime | None
+    finished_at: datetime | None
+    queue_wait_s: float | None
+    job_s: float | None
+    failed: bool
+
+
+class RenditionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    height: int
+    bitrate_kbps: int
+
+
+class VideoStatusOut(BaseModel):
+    """Lightweight body for the 3 s status poll (D3)."""
+
+    id: uuid.UUID
+    status: VideoStatus
+    attempt: int | None
+    failure_reason: str | None
+    retryable: bool
+    updated_at: datetime
+    timeline: list[StatusStep]
+
+
+class VideoDetail(VideoSummary):
+    timeline: list[StatusStep]
+    attempts: list[AttemptOut]
+    renditions: list[RenditionOut]
+    failure_reason: str | None
+    retryable: bool
+    can_manage: bool

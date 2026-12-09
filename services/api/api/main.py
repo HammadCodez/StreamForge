@@ -1,9 +1,10 @@
 """FastAPI application: routes, health, metrics, background consumers."""
 
+import asyncio
 import logging
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, PlainTextResponse
@@ -11,8 +12,10 @@ from prometheus_client import CONTENT_TYPE_LATEST, Histogram, generate_latest
 from sqlalchemy import text
 from starlette.routing import Match
 
+from api import reconcile
+from api.broker import broker
 from api.db import engine
-from api.routes import admin_users, auth
+from api.routes import admin_users, auth, internal, videos
 from shared.logs import configure_logging
 
 log = logging.getLogger("api")
@@ -32,13 +35,22 @@ REQUEST_SECONDS = Histogram(
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     configure_logging("api")
     log.info("api starting")
+    await broker.start()
+    reconciler = asyncio.create_task(reconcile.run(broker))
     yield
+    reconciler.cancel()
+    with suppress(asyncio.CancelledError):
+        await reconciler
+    await broker.stop()
     await engine().dispose()
 
 
 app = FastAPI(title="StreamForge API", lifespan=lifespan, docs_url=None, redoc_url=None)
 app.include_router(auth.router, prefix=API_PREFIX)
 app.include_router(admin_users.router, prefix=API_PREFIX)
+app.include_router(videos.router, prefix=API_PREFIX)
+# Internal routes have no /api/v1 prefix: Nginx routes only /api/, so they stay unreachable
+app.include_router(internal.router)
 
 
 def route_template(request: Request) -> str:

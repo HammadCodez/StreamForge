@@ -251,7 +251,11 @@ services:
     networks: [internal]
 
   gateway:
-    image: nginx:1.30.8-alpine
+    # Nginx with the web app's static export baked in (built from infra/nginx/Dockerfile)
+    build:
+      context: .
+      dockerfile: infra/nginx/Dockerfile
+    image: streamforge-gateway:local
     user: "101:101"   # nginx user from the image, non-root
     environment:
       # Playback link secret, shared with the API (FR-7). Rendered into /tmp by the
@@ -259,10 +263,6 @@ services:
       HLS_LINK_SECRET: ${HLS_LINK_SECRET}
       NGINX_ENVSUBST_OUTPUT_DIR: /tmp
       NGINX_ENVSUBST_FILTER: ^HLS_LINK_SECRET$$
-    volumes:
-      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./infra/nginx/proxy_api.conf:/etc/nginx/proxy_api.conf:ro
-      - ./infra/nginx/templates:/etc/nginx/templates:ro
     ports:
       - "${GATEWAY_PORT:-8080}:8080"
     healthcheck:
@@ -367,6 +367,27 @@ services:
     deploy:
       resources:
         limits: { cpus: "0.5", memory: 256M }
+    logging: *logging
+    networks: [internal]
+
+  # Real-browser check of the demo path (sign in, upload, status, watch). Run by
+  # tests/integration/test_browser_demo.py, which seeds the accounts first.
+  browser:
+    profiles: ["test"]
+    build:
+      context: .
+      dockerfile: infra/browser/Dockerfile
+    image: streamforge-browser:local
+    command: ["python", "e2e/browser/demo_path.py"]
+    volumes:
+      - .:/src:ro
+      - ./samples:/samples:ro
+    restart: "no"
+    # Chrome needs more shared memory than Docker's 64 MB default
+    shm_size: 1gb
+    deploy:
+      resources:
+        limits: { cpus: "2.0", memory: 2G }
     logging: *logging
     networks: [internal]
 

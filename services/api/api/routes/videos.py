@@ -204,6 +204,7 @@ async def list_videos(
         .offset((page - 1) * page_size)
         .limit(page_size)
     )
+    now = utc_now()
     items = [
         VideoSummary(
             id=v.id,
@@ -216,6 +217,7 @@ async def list_videos(
             size_bytes=v.size_bytes,
             created_at=v.created_at,
             updated_at=v.updated_at,
+            thumbnail_url=playback.thumbnail_url(v, now),
         )
         for v, name in rows.tuples()
     ]
@@ -243,6 +245,7 @@ async def get_video(video_id: uuid.UUID, principal: CurrentUser, session: Sessio
         size_bytes=video.size_bytes,
         created_at=video.created_at,
         updated_at=video.updated_at,
+        thumbnail_url=playback.thumbnail_url(video, utc_now()),
         timeline=await _timeline(session, video.id),
         attempts=[
             AttemptOut(
@@ -326,6 +329,7 @@ async def update_video(
         size_bytes=video.size_bytes,
         created_at=video.created_at,
         updated_at=video.updated_at,
+        thumbnail_url=playback.thumbnail_url(video, utc_now()),
     )
 
 

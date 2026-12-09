@@ -145,6 +145,8 @@ class VideoSummary(BaseModel):
     size_bytes: int
     created_at: datetime
     updated_at: datetime
+    # Signed thumbnail link once COMPLETED (G2: by convention under the HLS prefix)
+    thumbnail_url: str | None = None
 
 
 class VideoPage(BaseModel):

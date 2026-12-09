@@ -23,7 +23,7 @@ docker compose ps         # every service should be healthy
 
 | Service          | URL                       | Exposed to        |
 | ---------------- | ------------------------- | ----------------- |
-| Gateway (Nginx)  | http://localhost:8080     | host              |
+| Web app and API (gateway) | http://localhost:8080     | host              |
 | RabbitMQ console | http://127.0.0.1:15672    | this machine only |
 | RustFS console   | http://127.0.0.1:9001     | this machine only |
 
@@ -34,6 +34,22 @@ On start, two one-shot containers prepare the stack and exit with code 0:
 - `broker-init` declares the RabbitMQ exchanges and queues (job queue with a 3-retry limit and a dead-letter queue, status events).
 - `storage-init` creates the `raw-uploads` and `transcoded-streams` buckets and attaches the upload notification.
 - `api-migrate` applies the database migrations (Alembic) before the API starts.
+
+## Web app
+
+Open http://localhost:8080 and sign in with an account created as described under API. The app is a Next.js + TypeScript static export (`frontend/`). The gateway image builds it (`infra/nginx/Dockerfile`: type check, lint, `next build`) and serves the files with Nginx, so no Node process runs in the stack.
+
+| Screen | Path | Who |
+| --- | --- | --- |
+| Library | `/` | everyone: finished videos of their university |
+| Watch | `/watch?v=<id>` | everyone: Hls.js player with a Stream panel showing the quality playing, its bitrate, the bandwidth estimate, the buffer, a quality picker and the last switches |
+| Studio | `/studio` | creators (own videos) and admins (all): every status, refreshed while anything is in progress |
+| Upload | `/studio/upload` | creators, admins: straight to storage with progress |
+| Video status | `/studio/video?id=<id>` | owner, admins: live pipeline steps with timings, renditions, retry, rename, delete |
+| Users | `/admin/users` | admins: add (temporary password shown once), change role, reset password, deactivate |
+| Account | `/account` | everyone: details, password change (forced after a temporary password) |
+
+The app's API types are generated from `frontend/lib/openapi.json`, the API's own OpenAPI schema. An integration test fails if that file falls behind the API. Regenerate it with the command in `tests/integration/test_api_contract.py`.
 
 ## API
 
@@ -189,6 +205,11 @@ python -m venv .venv && .venv/Scripts/pip install pytest ruff pyyaml pydantic py
 # Integration tests: need the stack up (docker compose up -d) and the requests package.
 # They create test tenants and delete them afterwards. Wait a minute between runs (login rate limit).
 .venv/Scripts/python -m pytest tests/integration
+# includes the demo path in a real browser (Google Chrome in the `browser` test image):
+# set BROWSER_SCREENSHOTS=<dir> to keep its screenshots
+
+# Web app checks without building the gateway image
+docker run --rm -v "$PWD/frontend:/app" -w /app node:24.22.3-alpine3.24 sh -c "npm ci && npm run typecheck && npm run lint"
 
 # Type checks run in a container on the services' Python version
 docker build -t streamforge-devtools -f infra/devtools/Dockerfile .
@@ -197,4 +218,4 @@ docker run --rm -v "$PWD:/src:ro" streamforge-devtools
 
 ## Status
 
-Infrastructure, transcode worker, Compose autoscaler, API, event-bridge and playback through the edge cache: a real clip goes from upload to a completed HLS ladder that plays through signed links. Monitoring and the frontend are being added.
+Infrastructure, transcode worker, Compose autoscaler, API, event-bridge, playback through the edge cache and the web app: a clip uploaded in the browser is transcoded and plays with visible quality switching. Monitoring (Prometheus, Grafana) is being added.

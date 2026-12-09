@@ -12,6 +12,7 @@ import hashlib
 import uuid
 from datetime import datetime, timedelta
 
+from api.models import Video, VideoStatus
 from api.settings import get_settings
 from shared.contracts.names import MASTER_PLAYLIST, THUMBNAIL_NAME
 
@@ -34,6 +35,13 @@ def video_base(tenant_id: uuid.UUID, video_id: uuid.UUID, expires_at: datetime) 
     expires = int(expires_at.timestamp())
     sig = signature(tenant_id, video_id, expires, get_settings().hls_link_secret)
     return f"{HLS_ROUTE}/{sig}/{expires}/{tenant_id}/{video_id}/"
+
+
+def thumbnail_url(video: Video, now: datetime) -> str | None:
+    """Signed thumbnail link for list cards; only a COMPLETED video has one."""
+    if video.status != VideoStatus.COMPLETED:
+        return None
+    return links(video.tenant_id, video.id, now)[1]
 
 
 def links(tenant_id: uuid.UUID, video_id: uuid.UUID, now: datetime) -> tuple[str, str, datetime]:

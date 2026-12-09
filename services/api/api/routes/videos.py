@@ -14,7 +14,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Query, status
 from sqlalchemy import ColumnElement, and_, delete, func, or_, select
 
-from api import audit
+from api import audit, playback
 from api.broker import broker
 from api.deps import Creator, CurrentUser, Principal, Session
 from api.errors import FORBIDDEN, api_error, not_found
@@ -30,6 +30,7 @@ from api.models import (
 from api.pipeline import UPLOAD_EXPIRED_ERROR, advance, job_for
 from api.schemas import (
     AttemptOut,
+    PlaybackOut,
     RenditionOut,
     StatusStep,
     UpdateVideoRequest,
@@ -259,6 +260,29 @@ async def get_video(video_id: uuid.UUID, principal: CurrentUser, session: Sessio
         failure_reason=reason,
         retryable=retryable,
         can_manage=can_manage(principal, video),
+    )
+
+
+@router.get("/{video_id}/playback", response_model=PlaybackOut)
+async def get_playback(
+    video_id: uuid.UUID, principal: CurrentUser, session: Session
+) -> PlaybackOut:
+    """S11: a signed link to the stream, for anyone who can see the video (D4). Not logged:
+    the link is a credential (CLAUDE §7.5)."""
+    video = await visible_video(session, principal, video_id)
+    if video.status != VideoStatus.COMPLETED:
+        raise api_error(
+            status.HTTP_409_CONFLICT, "not_ready", "This video is still being processed."
+        )
+    master_url, thumbnail_url, expires_at = playback.links(video.tenant_id, video.id, utc_now())
+    renditions = await session.scalars(
+        select(Rendition).where(Rendition.video_id == video.id).order_by(Rendition.height.desc())
+    )
+    return PlaybackOut(
+        master_url=master_url,
+        thumbnail_url=thumbnail_url,
+        expires_at=expires_at,
+        renditions=[RenditionOut.model_validate(r) for r in renditions],
     )
 
 

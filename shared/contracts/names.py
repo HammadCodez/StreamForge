@@ -10,6 +10,10 @@ from typing import Final
 RAW_BUCKET: Final = "raw-uploads"
 HLS_BUCKET: Final = "transcoded-streams"
 
+# Files the worker writes under a video's HLS prefix; the API links players to them
+MASTER_PLAYLIST: Final = "master.m3u8"
+THUMBNAIL_NAME: Final = "thumbnail.jpg"
+
 # Jobs: event-bridge publishes, workers consume (A2 §2.4)
 JOBS_EXCHANGE: Final = "streamforge.jobs"
 JOBS_QUEUE: Final = "video_transcode_queue"
@@ -30,6 +34,11 @@ API_DEAD_LETTER_QUEUE: Final = "api_dead_letters"
 STATUS_EXCHANGE: Final = "streamforge.status"
 STATUS_QUEUE: Final = "api_status_events"
 STATUS_ROUTING_PATTERN: Final = "video.status.#"
+# Test harness only (e2e/), not part of the topology broker-init declares: a copy of every
+# status event, so the worker e2e tests observe events without taking them from the API
+E2E_STATUS_TAP_QUEUE: Final = "e2e_status_tap"
+# Removed by the broker 10 minutes after the e2e run last used it
+E2E_STATUS_TAP_EXPIRES_MS: Final = 10 * 60 * 1000
 
 # Queue arguments. A queue redeclared with different arguments is refused by the
 # broker, so every declaration must use these exact dicts.

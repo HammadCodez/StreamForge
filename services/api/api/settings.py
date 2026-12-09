@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     jwt_ttl_s: int = 8 * 3600
     # Shared secret the event-bridge presents on /internal routes (never routed by Nginx)
     internal_api_token: str
+    # Signs playback links; the gateway checks them with the same value (FR-7)
+    hls_link_secret: str
 
 
 @lru_cache

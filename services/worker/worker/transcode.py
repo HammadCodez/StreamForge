@@ -6,6 +6,8 @@ import subprocess  # noqa: S404  # FFmpeg is run as an argument list, never thro
 from dataclasses import dataclass
 from pathlib import Path
 
+from shared.contracts.names import MASTER_PLAYLIST, THUMBNAIL_NAME
+
 log = logging.getLogger("worker.transcode")
 
 
@@ -42,9 +44,7 @@ BUFSIZE_FACTOR = 1.5
 HLS_SEGMENT_SECONDS = 4
 # Keyframes every 2 s so 4 s segments line up across renditions for clean ABR switching
 KEYFRAME_INTERVAL_SECONDS = 2
-MASTER_PLAYLIST = "master.m3u8"
 VARIANT_PLAYLIST = "index.m3u8"
-THUMBNAIL_NAME = "thumbnail.jpg"
 THUMBNAIL_HEIGHT = 360
 # Absolute paths: the Debian ffmpeg package installs here; no PATH lookup
 FFMPEG_BIN = "/usr/bin/ffmpeg"

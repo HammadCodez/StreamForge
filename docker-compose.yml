@@ -217,6 +217,7 @@ services:
       S3_PUBLIC_ENDPOINT: http://localhost:${GATEWAY_PORT:-8080}
       API_JWT_SECRET: ${API_JWT_SECRET}
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN}
+      HLS_LINK_SECRET: ${HLS_LINK_SECRET}
     depends_on:
       postgres: { condition: service_healthy }
     restart: "no"
@@ -252,9 +253,16 @@ services:
   gateway:
     image: nginx:1.30.8-alpine
     user: "101:101"   # nginx user from the image, non-root
+    environment:
+      # Playback link secret, shared with the API (FR-7). Rendered into /tmp by the
+      # image's envsubst step; the filter substitutes this variable and nothing else.
+      HLS_LINK_SECRET: ${HLS_LINK_SECRET}
+      NGINX_ENVSUBST_OUTPUT_DIR: /tmp
+      NGINX_ENVSUBST_FILTER: ^HLS_LINK_SECRET$$
     volumes:
       - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./infra/nginx/proxy_api.conf:/etc/nginx/proxy_api.conf:ro
+      - ./infra/nginx/templates:/etc/nginx/templates:ro
     ports:
       - "${GATEWAY_PORT:-8080}:8080"
     healthcheck:
@@ -264,7 +272,43 @@ services:
       retries: 10
     deploy:
       resources:
-        limits: { cpus: "0.5", memory: 64M }
+        # Page cache for the HLS edge cache files counts against the limit
+        limits: { cpus: "0.5", memory: 192M }
+    logging: *logging
+    networks: [internal]
+
+  # HLS origin: NGINX's open-source S3 gateway signs reads of transcoded-streams with
+  # SigV4 (adopted rather than hand-writing request signing). Internal only; the edge
+  # cache is the gateway's, so this one caches nothing (one cache layer, not two).
+  hls-origin:
+    image: nginxinc/nginx-s3-gateway:unprivileged-oss-20261014
+    environment:
+      S3_BUCKET_NAME: transcoded-streams
+      S3_SERVER: rustfs
+      S3_SERVER_PORT: "9000"
+      S3_SERVER_PROTO: http
+      S3_REGION: us-east-1
+      S3_STYLE: path
+      AWS_SIGS_VERSION: "4"
+      ALLOW_DIRECTORY_LIST: "false"
+      # Root key until per-service least-privilege keys exist (recorded gap); reads only
+      AWS_ACCESS_KEY_ID: ${RUSTFS_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${RUSTFS_SECRET_KEY}
+      # 0 = never stored: a response with validity 0 is not cacheable
+      PROXY_CACHE_VALID_OK: "0"
+      PROXY_CACHE_VALID_NOTFOUND: "0"
+      PROXY_CACHE_VALID_FORBIDDEN: "0"
+      PROXY_CACHE_MAX_SIZE: 10m
+    depends_on:
+      rustfs: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128M }
     logging: *logging
     networks: [internal]
 

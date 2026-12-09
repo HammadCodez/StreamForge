@@ -2,8 +2,9 @@
 
 Runs inside the Compose network (RabbitMQ and RustFS are not published to the host):
     docker compose run --rm e2e
-Until the event-bridge exists, these helpers stand in for it: upload a raw object, then
-publish the TranscodeJob it would have published.
+These helpers drive the worker directly: upload a raw object, then publish the
+TranscodeJob the event-bridge would publish (no API video row exists, so the API ignores
+these jobs' status events).
 """
 
 from __future__ import annotations
@@ -32,11 +33,14 @@ from shared.contracts.messages import (
 )
 from shared.contracts.names import (
     DLQ_QUEUE,
+    E2E_STATUS_TAP_EXPIRES_MS,
+    E2E_STATUS_TAP_QUEUE,
     HLS_BUCKET,
     JOBS_EXCHANGE,
     JOBS_ROUTING_KEY,
     RAW_BUCKET,
-    STATUS_QUEUE,
+    STATUS_EXCHANGE,
+    STATUS_ROUTING_PATTERN,
 )
 
 if TYPE_CHECKING:
@@ -100,6 +104,8 @@ def publish(job: TranscodeJob) -> None:
     """
     job = job.model_copy(update={"enqueued_at": utc_now()})
     with amqp() as channel:
+        # The tap exists before the job does, so none of its status events are missed
+        declare_tap(channel)
         channel.confirm_delivery()
         channel.basic_publish(
             JOBS_EXCHANGE,
@@ -110,16 +116,24 @@ def publish(job: TranscodeJob) -> None:
         )
 
 
-def drain_all() -> list[StatusEvent]:
-    """Take every status event waiting in the API queue.
+def declare_tap(channel: pika.adapters.blocking_connection.BlockingChannel) -> None:
+    """The e2e copy of the status stream: its own queue on the topic exchange. The API keeps
+    consuming its queue; reading that one here would take the API's events (and lose ours)."""
+    # Durable: RabbitMQ 4 refuses transient non-exclusive queues; x-expires removes it
+    channel.queue_declare(
+        E2E_STATUS_TAP_QUEUE, durable=True, arguments={"x-expires": E2E_STATUS_TAP_EXPIRES_MS}
+    )
+    channel.queue_bind(E2E_STATUS_TAP_QUEUE, STATUS_EXCHANGE, STATUS_ROUTING_PATTERN)
 
-    The API service does not exist yet, so nothing else consumes this queue. Only one
-    collector may run at a time: a second one would take the first one's events.
-    """
+
+def drain_all() -> list[StatusEvent]:
+    """Take every status event waiting in the e2e tap. Only one e2e run at a time: a second
+    one would take the first one's events."""
     events: list[StatusEvent] = []
     with amqp() as channel:
+        declare_tap(channel)
         while True:
-            method, _props, body = channel.basic_get(STATUS_QUEUE, auto_ack=True)
+            method, _props, body = channel.basic_get(E2E_STATUS_TAP_QUEUE, auto_ack=True)
             if method is None:
                 return events
             events.append(StatusEvent.model_validate_json(body))

@@ -8,6 +8,7 @@ reaches what only the Compose network can reach. Never shipped in an image.
     python - minutes <tenant_id>             -> transcode minutes metered this month
     python - hls <prefix>                    -> json list of HLS object keys under it
     python - recover <minutes_ahead>         -> lost uploads recovered, clock shifted ahead
+    python - playlink <tenant>/<video> <unix_expiry>  -> signed HLS path prefix (any expiry)
 """
 
 import asyncio
@@ -15,7 +16,8 @@ import json
 import os
 import sys
 import urllib.request
-from datetime import date, timedelta
+import uuid
+from datetime import UTC, date, datetime, timedelta
 
 import aio_pika
 from sqlalchemy import select
@@ -23,6 +25,7 @@ from sqlalchemy import select
 from api.broker import Broker, amqp_url
 from api.db import engine, sessions
 from api.models import UsageRecord
+from api.playback import video_base
 from api.reconcile import recover_lost_uploads
 from api.storage import internal as s3_internal
 from shared.contracts.internal import CLAIM_PATH, QUEUED_PATH
@@ -112,6 +115,10 @@ def main() -> None:
         )
         keys = [o["Key"] for page in pages for o in page.get("Contents", [])]
         sys.stdout.write(json.dumps(keys))
+    elif command == "playlink":
+        tenant_id, video_id = (uuid.UUID(part) for part in arg.split("/"))
+        expires_at = datetime.fromtimestamp(int(sys.argv[3]), tz=UTC)
+        sys.stdout.write(video_base(tenant_id, video_id, expires_at))
     elif command == "recover":
         sys.stdout.write(str(asyncio.run(recover(int(arg)))))
     elif command == "minutes":

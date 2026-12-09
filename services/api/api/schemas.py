@@ -180,6 +180,16 @@ class RenditionOut(BaseModel):
     bitrate_kbps: int
 
 
+class PlaybackOut(BaseModel):
+    """S11: where the player loads the stream. URLs are relative to the gateway origin
+    and must not be logged: each one is a working credential until `expires_at`."""
+
+    master_url: str
+    thumbnail_url: str
+    expires_at: datetime
+    renditions: list[RenditionOut]
+
+
 class VideoStatusOut(BaseModel):
     """Lightweight body for the 3 s status poll (D3)."""
 

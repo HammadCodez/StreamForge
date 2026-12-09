@@ -38,7 +38,14 @@ from shared.contracts.messages import (
     status_routing_key,
     utc_now,
 )
-from shared.contracts.names import HLS_BUCKET, JOBS_DELIVERY_LIMIT, JOBS_QUEUE, STATUS_EXCHANGE
+from shared.contracts.names import (
+    HLS_BUCKET,
+    JOBS_DELIVERY_LIMIT,
+    JOBS_QUEUE,
+    MASTER_PLAYLIST,
+    STATUS_EXCHANGE,
+    THUMBNAIL_NAME,
+)
 from shared.health import Liveness, serve
 from shared.logs import configure_logging
 from worker import metrics
@@ -47,8 +54,6 @@ from worker.storage import Storage
 from worker.transcode import (
     FFMPEG_BIN,
     LADDER,
-    MASTER_PLAYLIST,
-    THUMBNAIL_NAME,
     VARIANT_PLAYLIST,
     InvalidInput,
     encode_hls,

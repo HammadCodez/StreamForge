@@ -82,6 +82,14 @@ Safety nets:
 docker compose logs -f worker           # JSON lines, one per event, with video_id
 ```
 
+## Playback and the edge cache
+
+1. A signed-in user who can see a `COMPLETED` video asks for `GET /api/v1/videos/{id}/playback`. A video that is not finished gets `409`; another university's video gets `404`.
+2. The API answers with a signed link, valid for 4 hours: `/hls/<signature>/<expiry>/<tenant>/<video>/master.m3u8`. The signature is nginx `secure_link` MD5 over the expiry, the video and `HLS_LINK_SECRET`.
+3. The gateway checks the signature (tampered `403`, expired `410`) and serves the file from its edge cache (`proxy_cache`, 1 GB, `X-Cache-Status` header). On a miss it reads from `hls-origin`, which is NGINX's open-source S3 gateway, the only reader of `transcoded-streams`. The signature is part of the path, so the playlists' relative URLs (`v0/index.m3u8`, `v0/seg_000.ts`) are covered by one link and need no further API calls.
+
+The cache is keyed on the file, not the link, so every viewer of a video shares one cached copy. Playback lines in the gateway log leave the signature out. A link keeps working until it expires even if the video is deleted; the API stops issuing new links at once.
+
 ## Autoscaler
 
 Workers start at 0. `autoscaler` polls the job queue through the RabbitMQ management API every 10 s and keeps one worker per job in the system (waiting + in progress), from 0 up to 3:
@@ -119,11 +127,13 @@ docker run --rm --entrypoint ffmpeg -v "/path/to/unzipped:/in:ro" -v "$PWD/sampl
 
 ## End-to-end checks
 
-The worker tests read one worker's metrics, so pause the autoscaler and pin one worker first:
+The worker tests drive the worker alone: they publish jobs themselves and read status events from their own queue. They read one worker's metrics, and their jobs have no video in the API (a running API would remove their output as belonging to a deleted video). So pause the autoscaler and the API, and pin one worker first:
 
 ```bash
-docker compose stop autoscaler && docker compose up -d --no-deps --scale worker=1 worker
+docker compose stop autoscaler api && docker compose up -d --no-deps --scale worker=1 worker
 ```
+
+Afterwards: `docker compose start api autoscaler`.
 
 Then:
 
@@ -187,4 +197,4 @@ docker run --rm -v "$PWD:/src:ro" streamforge-devtools
 
 ## Status
 
-Infrastructure, transcode worker, Compose autoscaler, API and event-bridge: a real clip goes from browser upload to a completed HLS ladder. Playback through the edge cache, monitoring and the frontend are being added.
+Infrastructure, transcode worker, Compose autoscaler, API, event-bridge and playback through the edge cache: a real clip goes from upload to a completed HLS ladder that plays through signed links. Monitoring and the frontend are being added.

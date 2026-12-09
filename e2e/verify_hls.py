@@ -16,10 +16,10 @@ from pathlib import Path
 from uuid import UUID
 
 from shared.contracts.messages import hls_prefix
-from shared.contracts.names import HLS_BUCKET
+from shared.contracts.names import HLS_BUCKET, MASTER_PLAYLIST
 from worker.settings import Settings
 from worker.storage import Storage
-from worker.transcode import AUDIO_CHANNELS, FFMPEG_BIN, FFPROBE_BIN, LADDER, MASTER_PLAYLIST
+from worker.transcode import AUDIO_CHANNELS, FFMPEG_BIN, FFPROBE_BIN, LADDER
 
 log = logging.getLogger("verify_hls")
 DECODE_TIMEOUT_S = 600

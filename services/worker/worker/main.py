@@ -298,6 +298,7 @@ class Worker:
                 # A worker killed before this line leaves the job unacked, so it is redelivered.
                 self.jobs_ch.basic_ack(tag)
                 metrics.JOBS.labels("completed").inc()
+                metrics.JOB_SECONDS.observe(out.job_seconds)
                 log.info("job completed", extra=ctx | {"seconds": out.job_seconds})
             elif isinstance(exc, InvalidInput):
                 # Deterministic: a corrupt or non-video upload fails the same way every time,
@@ -391,6 +392,7 @@ def main() -> int:
     signal.signal(signal.SIGTERM, worker.request_stop)
     signal.signal(signal.SIGINT, worker.request_stop)
     metrics.BUILD.info({"version": settings.worker_version})
+    metrics.init_series()
     serve(settings.metrics_port, worker.liveness)
     log.info(
         "worker starting: %s",

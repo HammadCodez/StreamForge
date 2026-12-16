@@ -10,7 +10,6 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, PlainTextResponse
 from prometheus_client import CONTENT_TYPE_LATEST, Histogram, generate_latest
 from sqlalchemy import text
-from starlette.routing import Match
 
 from api import reconcile
 from api.broker import broker
@@ -56,11 +55,15 @@ app.include_router(internal.router)
 def route_template(request: Request) -> str:
     """The matched route's path template (e.g. /api/v1/videos/{video_id}), so metric
     labels stay few instead of one per video id."""
-    for route in request.app.router.routes:
-        match, _ = route.matches(request.scope)
-        if match == Match.FULL:
-            return str(getattr(route, "path", "unmatched"))
-    return "unmatched"
+    # Read after the route ran: the router records the route it matched in the scope.
+    # The route's own path lacks its router prefix in this FastAPI version (included
+    # routers are wrapped), so the template is rebuilt from the full path instead: each
+    # segment equal to a path parameter's value becomes {name}.
+    if request.scope.get("route") is None:
+        return "unmatched"
+    params: dict[str, object] = request.scope.get("path_params", {})
+    by_value = {str(value): f"{{{name}}}" for name, value in params.items()}
+    return "/".join(by_value.get(segment, segment) for segment in request.scope["path"].split("/"))
 
 
 @app.middleware("http")

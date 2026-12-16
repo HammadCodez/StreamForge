@@ -26,6 +26,8 @@ docker compose ps         # every service should be healthy
 | Web app and API (gateway) | http://localhost:8080     | host              |
 | RabbitMQ console | http://127.0.0.1:15672    | this machine only |
 | RustFS console   | http://127.0.0.1:9001     | this machine only |
+| Grafana          | http://127.0.0.1:3000     | this machine only |
+| Prometheus       | http://127.0.0.1:9090     | this machine only |
 
 Stop with `docker compose down`. `docker compose down -v` also deletes all data.
 
@@ -132,6 +134,25 @@ Within one poll the autoscaler sends `SIGTERM` to every worker started from an o
 
 While the autoscaler runs, start or update other services by name (`docker compose up -d gateway`). A bare `docker compose up -d` resets `worker` to its declared 0 replicas (running jobs still finish first).
 
+## Monitoring
+
+`prometheus` scrapes every service's `/metrics` every 10 s: the API, the event-bridge, the autoscaler, each worker (found through the Compose DNS name `worker`, so replicas appear and disappear with scaling), RabbitMQ's Prometheus plugin and `cadvisor` (CPU and memory per container, labelled with the Compose service). `grafana` is provisioned from `infra/grafana/` with the **StreamForge pipeline** dashboard as its home page. Sign in with `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD` from `.env` (Grafana keeps the password from its first start, in the `grafanadata` volume).
+
+The dashboard has four rows:
+
+- **Elasticity:** queue depth (waiting, in progress) against workers running, desired and scraped; jobs waiting; workers; dead-lettered jobs; jobs completed.
+- **Jobs:** job duration p50/p95, queue wait p50/p95, stage time p95, outcomes, upload events and scale actions.
+- **API:** latency p95 by route, requests and 5xx share.
+- **Containers:** CPU, memory and container count per service; every queue's depth.
+
+The dashboard and Prometheus config are files in the repo. Grafana reads the dashboard when it starts, so after editing it run `docker compose restart grafana`; after editing `prometheus.yml`, `docker compose restart prometheus`. cAdvisor runs as root with read-only mounts and no `--privileged`; it only keeps series from this Compose project. It takes up to a minute to notice a removed container, so the container-count panel lags; the worker count in the Elasticity row comes from the autoscaler and from Prometheus' own discovery.
+
+Dashboard screenshot (stack up):
+
+```bash
+docker compose --profile test run --rm -e GRAFANA_ADMIN_USER -e GRAFANA_ADMIN_PASSWORD     -e FROM=now-30m -v "$PWD/docs/results/monitoring:/out" browser python e2e/browser/grafana_dashboard.py
+```
+
 ## Test clips
 
 End-to-end checks use Big Buck Bunny (© Blender Foundation, CC-BY 3.0). Download `bbb_sunflower_1080p_30fps_normal.mp4.zip` from https://download.blender.org/demo/movies/BBB/, unzip it, and cut the clips into `samples/` (gitignored) with the worker image's FFmpeg:
@@ -218,4 +239,4 @@ docker run --rm -v "$PWD:/src:ro" streamforge-devtools
 
 ## Status
 
-Infrastructure, transcode worker, Compose autoscaler, API, event-bridge, playback through the edge cache and the web app: a clip uploaded in the browser is transcoded and plays with visible quality switching. Monitoring (Prometheus, Grafana) is being added.
+Infrastructure, transcode worker, Compose autoscaler, API, event-bridge, playback through the edge cache and the web app: a clip uploaded in the browser is transcoded and plays with visible quality switching. Monitoring: Prometheus scrapes every service, cAdvisor and RabbitMQ, and Grafana shows queue depth against worker count, job and queue times, API latency and per-container CPU and memory. Measured scenario runs come next.

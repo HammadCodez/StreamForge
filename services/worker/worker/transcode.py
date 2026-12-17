@@ -69,6 +69,10 @@ class InvalidInput(Exception):  # noqa: N818  # reads as a verdict on the upload
     """The upload is not a video we can transcode. Deterministic: retrying will not help."""
 
 
+class SourceMissing(InvalidInput):
+    """The raw object is gone from a bucket that exists. Deterministic, like a bad file."""
+
+
 class TranscodeError(Exception):
     """FFmpeg failed or timed out on a valid input. Retried by the broker."""
 

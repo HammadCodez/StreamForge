@@ -22,12 +22,14 @@ from shared.contracts.messages import (
     TranscodeJob,
     hls_prefix,
 )
-from shared.contracts.names import HLS_BUCKET
+from shared.contracts.names import HLS_BUCKET, RAW_BUCKET
 
 CLIP = Path(os.environ.get("E2E_CLIP", "/samples/bbb-30s.mp4"))
 # A 30 s 1080p clip on a 2 vCPU worker; generous so a busy laptop does not flake
 TRANSCODE_TIMEOUT_S = 600
 FAST_TIMEOUT_S = 90
+# Never created by storage-init, so a job naming it fails at download on every attempt
+MISSING_BUCKET = "e2e-missing-bucket"
 STAGE = "streamforge_worker_stage_seconds_count"
 JOBS = "streamforge_worker_jobs_total"
 
@@ -95,10 +97,27 @@ def test_non_video_upload_is_rejected_before_ffmpeg_runs() -> None:
         pipeline.cleanup(job)
 
 
-def test_job_failing_every_attempt_lands_in_dlq_with_partial_output_deleted() -> None:
-    # The raw object never exists, so every attempt fails at download. Objects left by an
-    # "earlier partial attempt" are seeded first; compensation must remove them.
+def test_missing_raw_upload_fails_at_once_without_retries() -> None:
+    # The raw object was never uploaded (as after a delete): it will never appear, so the job
+    # is FAILED as invalid input on the first delivery, acked and kept out of the DLQ
     job = pipeline.new_job()
+    try:
+        pipeline.publish(job)
+        events = pipeline.wait_for_status(job.video_id, JobStatus.FAILED, FAST_TIMEOUT_S)
+        failed = events[-1]
+        assert failed.error and failed.error.startswith(INVALID_INPUT_ERROR_PREFIX)
+        assert failed.delivery_count == 0
+        assert [e.delivery_count for e in events if e.status == JobStatus.PROCESSING] == [0]
+        assert pipeline.take_from_dlq(job.video_id) is None
+    finally:
+        pipeline.cleanup(job)
+
+
+def test_job_failing_every_attempt_lands_in_dlq_with_partial_output_deleted() -> None:
+    # The job names a bucket that does not exist: a deployment fault a retry could outlast,
+    # so every attempt fails at download and is retried. Objects left by an "earlier partial
+    # attempt" are seeded first; compensation must remove them.
+    job = pipeline.new_job().model_copy(update={"raw_bucket": MISSING_BUCKET})
     prefix = hls_prefix(job.tenant_id, job.video_id)
     client = pipeline.s3()
     client.put_object(Bucket=HLS_BUCKET, Key=f"{prefix}v0/seg_000.ts", Body=b"partial")
@@ -112,4 +131,5 @@ def test_job_failing_every_attempt_lands_in_dlq_with_partial_output_deleted() ->
         assert pipeline.take_from_dlq(job.video_id) is not None
         assert pipeline.hls_keys(job) == []
     finally:
-        pipeline.cleanup(job)
+        # cleanup deletes the raw key from job.raw_bucket, which does not exist here
+        pipeline.cleanup(job.model_copy(update={"raw_bucket": RAW_BUCKET}))

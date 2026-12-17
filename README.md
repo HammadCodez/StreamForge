@@ -179,7 +179,7 @@ docker compose --profile test run --rm e2e                  # worker pipeline te
 docker compose --profile test run --rm e2e python -m e2e.run_clip /samples/bbb-30s.mp4   # one clip, prints status events
 ```
 
-The tests upload a clip, publish the job the event-bridge will publish, and check: the HLS ladder is produced; a repeated job is skipped; a non-video upload is rejected before FFmpeg runs; a job failing every attempt reaches the dead-letter queue with partial output deleted. Each test deletes what it created. Killing a worker mid-encode (`docker kill` on the busy worker while a second one runs) shows the job redelivered and completed.
+The tests upload a clip, publish the job the event-bridge will publish, and check: the HLS ladder is produced; a repeated job is skipped; a non-video upload is rejected before FFmpeg runs; a job whose upload is missing (deleted video) fails at once, without retries; a job failing every attempt (its bucket does not exist) reaches the dead-letter queue with partial output deleted. Each test deletes what it created. Killing a worker mid-encode (`docker kill` on the busy worker while a second one runs) shows the job redelivered and completed.
 
 Autoscaling burst (autoscaler running, workers at 0); writes raw CSVs, then summarise:
 

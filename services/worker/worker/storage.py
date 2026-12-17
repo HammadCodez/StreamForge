@@ -12,6 +12,7 @@ from botocore.exceptions import ClientError
 
 from shared.contracts.names import MASTER_PLAYLIST
 from worker.settings import Settings
+from worker.transcode import SourceMissing
 
 if TYPE_CHECKING:
     from mypy_boto3_s3 import S3Client
@@ -24,6 +25,13 @@ S3_MAX_ATTEMPTS = 5
 S3_CONNECT_TIMEOUT_S = 5
 S3_READ_TIMEOUT_S = 60
 DELETE_BATCH = 1000  # S3 DeleteObjects limit per request
+
+NOT_FOUND_CODES = ("404", "NoSuchKey", "NotFound")
+
+
+def _is_not_found(exc: ClientError) -> bool:
+    return exc.response.get("Error", {}).get("Code") in NOT_FOUND_CODES
+
 
 CONTENT_TYPES = {
     ".m3u8": "application/vnd.apple.mpegurl",
@@ -53,13 +61,29 @@ class Storage:
 
     def download(self, bucket: str, key: str, dest: Path) -> None:
         """Stream the object to disk; a 5 GB upload never sits in memory."""
-        self.s3.download_file(bucket, key, str(dest))
+        try:
+            self.s3.download_file(bucket, key, str(dest))
+        except ClientError as exc:
+            # A missing key in a bucket that exists will never appear (the video was deleted,
+            # D6): fail at once as invalid input instead of four deliveries and the DLQ.
+            # HEAD gives the same 404 for a missing bucket, which is a deployment fault that a
+            # retry can outlast, so that case (and any head_bucket error) is still retried.
+            if _is_not_found(exc) and self._bucket_exists(bucket):
+                raise SourceMissing("raw upload not found") from exc
+            raise
+
+    def _bucket_exists(self, bucket: str) -> bool:
+        try:
+            self.s3.head_bucket(Bucket=bucket)
+        except ClientError:
+            return False
+        return True
 
     def exists(self, bucket: str, key: str) -> bool:
         try:
             self.s3.head_object(Bucket=bucket, Key=key)
         except ClientError as exc:
-            if exc.response.get("Error", {}).get("Code") in ("404", "NoSuchKey", "NotFound"):
+            if _is_not_found(exc):
                 return False
             raise
         return True

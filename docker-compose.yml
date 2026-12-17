@@ -458,6 +458,28 @@ services:
 
   # Real-browser check of the demo path (sign in, upload, status, watch). Run by
   # tests/integration/test_browser_demo.py, which seeds the accounts first.
+  # Viewer load (loadtest/viewers.js): VIEWERS viewers play MASTER_PATH, a signed link the
+  # scenario runner gets from the API, through the gateway at playback pace. Writes OUT.
+  viewers:
+    profiles: ["test"]
+    image: grafana/k6:2.4.0
+    # Logging off: a failed request's log line would carry the signed URL (CLAUDE §7.5)
+    command: ["run", "--log-output=none", "/scripts/viewers.js"]
+    environment:
+      GATEWAY: http://gateway:8080
+      MASTER_PATH: ${MASTER_PATH:-}
+      VIEWERS: ${VIEWERS:-10}
+      OUT: ${VIEWERS_OUT:-/results/viewers.json}
+    volumes:
+      - ./loadtest/viewers.js:/scripts/viewers.js:ro
+      - ./docs/results:/results
+    restart: "no"
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512M }
+    logging: *logging
+    networks: [internal]
+
   browser:
     profiles: ["test"]
     build:

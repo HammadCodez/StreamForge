@@ -3,7 +3,8 @@
     python loadtest/summarise_scenario.py docs/results/scenarios/peak
 
 Reads each run<N>/ written by loadtest/run_scenario.py (events.csv, scaling.csv, stats.csv,
-run.json, host-summary.json) and writes scenario-summary.json and scenario-table.md.
+run.json, host-summary.json, viewers.json when the run had viewers) and writes
+scenario-summary.json and scenario-table.md.
 
 Definitions (all from raw files):
   throughput_jobs_per_min   completed jobs / (last completion - first publish)
@@ -13,13 +14,18 @@ Definitions (all from raw files):
   worker_cpu_busy_pct       mean docker CPU % of worker containers in samples above 50 %
                             (100 % = one CPU; each worker is limited to 2 CPUs = 200 %)
   worker_mem_peak_mib       highest memory of any worker container
-  stack_mem_peak_mib        highest sum of all stack containers' memory at one sample
+  stack_mem_peak_mib        highest sum of the stack containers' memory at one sample
+                            (the k6 viewer container is the load, not the system: excluded)
   busy_worker_s             sum of job_seconds: the work itself
   provisioned_worker_s      integral of (running + draining workers) over time: what an
                             elastic cloud bills, including the scale-in window
   cost_usd_*                worker-seconds x the A2 §5.1 reference price (Fargate 2 vCPU /
                             4 GB, $0.0987 per hour). Commercial estimate only; the
                             prototype itself costs $0.
+  viewer_*                  from k6 (loadtest/viewers.js): segment fetch p95, segments
+                            slower than their own length (a player would rebuffer), failed
+                            requests, edge-cache hit ratio, delivered Mbit/s
+  viewers_cpu_mean_pct      the k6 container's own CPU (load generator cost on the laptop)
 """
 
 import argparse
@@ -34,6 +40,8 @@ from pathlib import Path
 REFERENCE_USD_PER_HOUR = 0.0987  # A2 §5.1
 BUSY_CPU_PERCENT = 50.0
 MIB = 1024**2
+# Container name part of the k6 viewer load generator (compose run names it so)
+VIEWERS_CONTAINER = "viewers"
 
 
 def ts(text: str) -> datetime:
@@ -85,7 +93,9 @@ def run_row(run_dir: Path) -> dict[str, object]:
     ]
     stack_by_sample: dict[str, int] = defaultdict(int)
     for r in stats:
-        stack_by_sample[r["ts_utc"]] += int(r["mem_bytes"])
+        if VIEWERS_CONTAINER not in r["container"]:
+            stack_by_sample[r["ts_utc"]] += int(r["mem_bytes"])
+    viewer_cpu = [float(r["cpu_percent"]) for r in stats if VIEWERS_CONTAINER in r["container"]]
 
     busy_s = sum(job_s)
     n_done = len(completed)
@@ -125,7 +135,43 @@ def run_row(run_dir: Path) -> dict[str, object]:
         if n_done
         else None,
         "host_clock_ghz_mean": (host.get("clock_ghz") or {}).get("mean"),
+    } | viewer_columns(run_dir, viewer_cpu)
+
+
+def viewer_columns(run_dir: Path, viewer_cpu: list[float]) -> dict[str, object]:
+    """Viewer rows from k6's viewers.json; None for runs without viewers."""
+    path = run_dir / "viewers.json"
+    if not path.exists():
+        return dict.fromkeys(VIEWER_KEYS)
+    v = json.loads(path.read_text(encoding="utf-8"))
+    fetch = v.get("segment_fetch_s") or {}
+    cached = v["cache_hit"] + v["cache_miss"]
+    return {
+        "viewers": v["viewers"],
+        "viewer_requests_per_s": round(v["requests_per_s"], 2),
+        "viewer_segments": v["segments"],
+        "viewer_segment_fetch_s_p95": round(fetch["p(95)"], 3) if "p(95)" in fetch else None,
+        "viewer_late_segments": v["late_segments"],
+        "viewer_failures": v["failures"],
+        "viewer_cache_hit_pct": round(100 * v["cache_hit"] / cached, 1) if cached else None,
+        "viewer_mbit_per_s": round(v["bytes_received"] * 8 / v["duration_s"] / 1e6, 1)
+        if v["duration_s"]
+        else None,
+        "viewers_cpu_mean_pct": round(statistics.fmean(viewer_cpu), 1) if viewer_cpu else None,
     }
+
+
+VIEWER_KEYS = (
+    "viewers",
+    "viewer_requests_per_s",
+    "viewer_segments",
+    "viewer_segment_fetch_s_p95",
+    "viewer_late_segments",
+    "viewer_failures",
+    "viewer_cache_hit_pct",
+    "viewer_mbit_per_s",
+    "viewers_cpu_mean_pct",
+)
 
 
 def spread(rows: list[dict[str, object]]) -> dict[str, dict[str, float]]:
@@ -145,13 +191,19 @@ def spread(rows: list[dict[str, object]]) -> dict[str, dict[str, float]]:
 
 def table(name: str, rows: list[dict[str, object]], agg: dict[str, dict[str, float]]) -> str:
     keys = [k for k in rows[0] if k not in ("run", "commit")]
-    head = "| Metric | " + " | ".join(str(r["run"]) for r in rows) + " | Mean (min to max) |"
-    lines = [f"# Scenario: {name}", "", head, "|" + " --- |" * (len(rows) + 2)]
+    grid = [["Metric", *(str(r["run"]) for r in rows), "Mean (min to max)"]]
     for key in keys:
-        cells = " | ".join("" if r[key] is None else str(r[key]) for r in rows)
         a = agg.get(key)
         summary = f"{a['mean']:g} ({a['min']:g} to {a['max']:g})" if a else ""
-        lines.append(f"| {key} | {cells} | {summary} |")
+        grid.append([key, *("" if r[key] is None else str(r[key]) for r in rows), summary])
+    # Every cell padded to its column's width, so the raw file lines up too
+    widths = [max(len(row[i]) for row in grid) for i in range(len(grid[0]))]
+
+    def line(cells: list[str]) -> str:
+        return "| " + " | ".join(c.ljust(w) for c, w in zip(cells, widths, strict=True)) + " |"
+
+    rule = "| " + " | ".join("-" * w for w in widths) + " |"
+    lines = [f"# Scenario: {name}", "", line(grid[0]), rule, *(line(r) for r in grid[1:])]
     return "\n".join(lines) + "\n"
 
 

@@ -10,8 +10,11 @@ Per run, into docs/results/scenarios/<scenario>/run<N>/:
   host.csv, host.json                 from loadtest/sample_host.py (CPU clock, who used it)
   stats.csv                           docker stats of every stack container, every 2 s
   autoscaler.jsonl                    the autoscaler's scale/rollout/removal lines for the run
+  viewers.json                        k6 viewers (loadtest/viewers.js) watching one COMPLETED
+                                      video through the gateway while the burst runs
   summary.json, host-summary.json     per-run summaries (scripts, never by hand)
-Each run starts only when no worker container is left from the previous one.
+Each run starts only when no worker container is left from the previous one. The viewers'
+video is uploaded through the API once, before the first run, and deleted after the last.
 
 Before measured runs: pause Windows Update, close other applications, stay on mains power.
 Then `python loadtest/summarise_scenario.py docs/results/scenarios/<scenario>`.
@@ -28,6 +31,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from viewer_video import ViewerVideo, start_viewers, stop_viewers, viewer_video
+
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "docs" / "results" / "scenarios"
 
@@ -37,14 +42,16 @@ class Scenario:
     jobs: int
     spread_s: float  # 0 = all at once
     timeout_s: float
+    viewers: int  # k6 viewers watching while the uploads transcode
 
 
-# Master plan: Low = 2 uploads, Normal = 10, Peak = 40 in one minute, "tuned to the laptop".
+# Master plan: Low = 2 uploads + 10 viewers, Normal = 10 + 50, Peak = 40 in one minute + 200,
+# "tuned to the laptop".
 # Normal spreads its 10 over 5 minutes so steady arrivals show, not just one burst.
 SCENARIOS = {
-    "low": Scenario(jobs=2, spread_s=0, timeout_s=1800),
-    "normal": Scenario(jobs=10, spread_s=300, timeout_s=3600),
-    "peak": Scenario(jobs=40, spread_s=60, timeout_s=7200),
+    "low": Scenario(jobs=2, spread_s=0, timeout_s=1800, viewers=10),
+    "normal": Scenario(jobs=10, spread_s=300, timeout_s=3600, viewers=50),
+    "peak": Scenario(jobs=40, spread_s=60, timeout_s=7200, viewers=200),
 }
 DEFAULT_CLIP = "/samples/bbb-10s.mp4"
 STATS_INTERVAL_S = 2
@@ -113,7 +120,7 @@ def save_autoscaler_log(docker_bin: str, since: datetime, out: Path) -> None:
     (out / "autoscaler.jsonl").write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
 
 
-def run_once(name: str, scenario: Scenario, run: int, clip: str) -> int:
+def run_once(name: str, scenario: Scenario, run: int, clip: str, video: ViewerVideo | None) -> int:
     docker_bin, python = tool("docker"), sys.executable
     out = RESULTS / name / f"run{run}"
     if out.exists() and any(out.iterdir()):
@@ -139,6 +146,11 @@ def run_once(name: str, scenario: Scenario, run: int, clip: str) -> int:
         ],
         cwd=ROOT,
     )
+    viewers = None
+    if video is not None and scenario.viewers:
+        # Started before the burst so the stream is being watched while the uploads arrive
+        target = f"/results/scenarios/{name}/run{run}/viewers.json"
+        viewers = start_viewers(video, scenario.viewers, target)
     started = datetime.now(UTC)
     burst = [docker_bin, "compose", "--profile", "test", "run", "--rm", "e2e"]
     burst += ["python", "-m", "e2e.burst", "--clip", clip, "--jobs", str(scenario.jobs)]
@@ -152,6 +164,10 @@ def run_once(name: str, scenario: Scenario, run: int, clip: str) -> int:
             check=False,
         ).returncode
     finally:
+        if viewers is not None:
+            viewer_code = stop_viewers(viewers)
+            if viewer_code:
+                print(f"viewers exited {viewer_code}", flush=True)  # noqa: T201
         stats.terminate()
         stats.wait(timeout=DOCKER_TIMEOUT_S)
         save_autoscaler_log(docker_bin, started, out)
@@ -175,10 +191,16 @@ def main() -> int:
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--start-run", type=int, default=1)
     parser.add_argument("--clip", default=DEFAULT_CLIP)
+    parser.add_argument("--no-viewers", action="store_true", help="uploads only")
     args = parser.parse_args()
-    for run in range(args.start_run, args.start_run + args.runs):
-        if run_once(args.scenario, SCENARIOS[args.scenario], run, args.clip) != 0:
-            return 1
+    scenario = SCENARIOS[args.scenario]
+    runs = range(args.start_run, args.start_run + args.runs)
+    if args.no_viewers:
+        return 1 if any(run_once(args.scenario, scenario, r, args.clip, None) for r in runs) else 0
+    with viewer_video() as video:
+        for run in runs:
+            if run_once(args.scenario, scenario, run, args.clip, video) != 0:
+                return 1
     return 0
 
 

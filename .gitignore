@@ -49,6 +49,10 @@ build/
 node_modules/
 .next/
 out/
+# generated from frontend/lib/openapi.json at build time
+frontend/lib/api-schema.d.ts
+frontend/next-env.d.ts
+*.tsbuildinfo
 
 # ---------------------------------------------------------------
 # Runtime data and media

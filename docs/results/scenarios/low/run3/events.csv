@@ -1,0 +1,5 @@
+occurred_at,video_id,status,worker_id,worker_version,delivery_count,queue_wait_seconds,transcode_seconds,job_seconds,error
+2026-12-17T19:07:43.820125+00:00,49081375-3db5-427e-bd34-b23f09e93226,PROCESSING,e161e78f2db0,dev,0,25.861447,,,
+2026-12-17T19:07:43.832459+00:00,991a047e-61d1-4b35-bc69-01c5bcf829d6,PROCESSING,a31f9c541dae,dev,0,25.796339,,,
+2026-12-17T19:11:44.098113+00:00,991a047e-61d1-4b35-bc69-01c5bcf829d6,COMPLETED,a31f9c541dae,dev,0,,220.752,239.56,
+2026-12-17T19:11:50.888571+00:00,49081375-3db5-427e-bd34-b23f09e93226,COMPLETED,e161e78f2db0,dev,0,,239.034,246.967,

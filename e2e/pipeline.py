@@ -2,8 +2,9 @@
 
 Runs inside the Compose network (RabbitMQ and RustFS are not published to the host):
     docker compose run --rm e2e
-Until the event-bridge exists, these helpers stand in for it: upload a raw object, then
-publish the TranscodeJob it would have published.
+These helpers drive the worker directly: upload a raw object, then publish the
+TranscodeJob the event-bridge would publish (no API video row exists, so the API ignores
+these jobs' status events).
 """
 
 from __future__ import annotations
@@ -21,14 +22,25 @@ import boto3
 import pika
 from botocore.client import Config
 
-from shared.contracts.messages import StatusEvent, TranscodeJob, hls_prefix, utc_now, video_prefix
+from shared.contracts.messages import (
+    StatusEvent,
+    TranscodeJob,
+    hls_prefix,
+    utc_now,
+)
+from shared.contracts.messages import (
+    raw_key as default_raw_key,
+)
 from shared.contracts.names import (
     DLQ_QUEUE,
+    E2E_STATUS_TAP_EXPIRES_MS,
+    E2E_STATUS_TAP_QUEUE,
     HLS_BUCKET,
     JOBS_EXCHANGE,
     JOBS_ROUTING_KEY,
     RAW_BUCKET,
-    STATUS_QUEUE,
+    STATUS_EXCHANGE,
+    STATUS_ROUTING_PATTERN,
 )
 
 if TYPE_CHECKING:
@@ -36,6 +48,10 @@ if TYPE_CHECKING:
 
 WORKER_METRICS_URL = os.environ.get("WORKER_METRICS_URL", "http://worker:9100/metrics")
 POLL_INTERVAL_S = 1.0
+# Connection retries for a broker slowed by a load run (see amqp())
+AMQP_CONNECT_ATTEMPTS = 5
+AMQP_RETRY_DELAY_S = 2.0
+AMQP_STACK_TIMEOUT_S = 30.0
 
 
 def s3() -> S3Client:
@@ -56,6 +72,11 @@ def amqp() -> Iterator[pika.adapters.blocking_connection.BlockingChannel]:
         credentials=pika.PlainCredentials(
             os.environ["RABBITMQ_DEFAULT_USER"], os.environ["RABBITMQ_DEFAULT_PASS"]
         ),
+        # A broker starved of CPU during a load run can miss one handshake; pika's default
+        # is a single attempt, which aborted a whole measured run (2026-12-17)
+        connection_attempts=AMQP_CONNECT_ATTEMPTS,
+        retry_delay=AMQP_RETRY_DELAY_S,
+        stack_timeout=AMQP_STACK_TIMEOUT_S,
     )
     connection = pika.BlockingConnection(params)
     try:
@@ -71,7 +92,7 @@ def new_job(raw_key: str | None = None) -> TranscodeJob:
         video_id=video_id,
         tenant_id=tenant_id,
         raw_bucket=RAW_BUCKET,
-        raw_key=raw_key or f"{video_prefix(tenant_id, video_id)}source",
+        raw_key=raw_key or default_raw_key(tenant_id, video_id),
         etag="e2e",
         enqueued_at=utc_now(),
     )
@@ -92,6 +113,8 @@ def publish(job: TranscodeJob) -> None:
     """
     job = job.model_copy(update={"enqueued_at": utc_now()})
     with amqp() as channel:
+        # The tap exists before the job does, so none of its status events are missed
+        declare_tap(channel)
         channel.confirm_delivery()
         channel.basic_publish(
             JOBS_EXCHANGE,
@@ -102,16 +125,24 @@ def publish(job: TranscodeJob) -> None:
         )
 
 
-def drain_all() -> list[StatusEvent]:
-    """Take every status event waiting in the API queue.
+def declare_tap(channel: pika.adapters.blocking_connection.BlockingChannel) -> None:
+    """The e2e copy of the status stream: its own queue on the topic exchange. The API keeps
+    consuming its queue; reading that one here would take the API's events (and lose ours)."""
+    # Durable: RabbitMQ 4 refuses transient non-exclusive queues; x-expires removes it
+    channel.queue_declare(
+        E2E_STATUS_TAP_QUEUE, durable=True, arguments={"x-expires": E2E_STATUS_TAP_EXPIRES_MS}
+    )
+    channel.queue_bind(E2E_STATUS_TAP_QUEUE, STATUS_EXCHANGE, STATUS_ROUTING_PATTERN)
 
-    The API service does not exist yet, so nothing else consumes this queue. Only one
-    collector may run at a time: a second one would take the first one's events.
-    """
+
+def drain_all() -> list[StatusEvent]:
+    """Take every status event waiting in the e2e tap. Only one e2e run at a time: a second
+    one would take the first one's events."""
     events: list[StatusEvent] = []
     with amqp() as channel:
+        declare_tap(channel)
         while True:
-            method, _props, body = channel.basic_get(STATUS_QUEUE, auto_ack=True)
+            method, _props, body = channel.basic_get(E2E_STATUS_TAP_QUEUE, auto_ack=True)
             if method is None:
                 return events
             events.append(StatusEvent.model_validate_json(body))

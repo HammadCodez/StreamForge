@@ -1,0 +1,39 @@
+{
+  "run": "docs/results/worker-kill/run1",
+  "samples": 132,
+  "clock_ghz": {
+    "min": 1.27,
+    "mean": 2.16,
+    "max": 2.79
+  },
+  "min_passive_limit": 100.0,
+  "any_throttle_reason": false,
+  "jobs": [
+    {
+      "video_id": "f47a923a-840f-4570-ae45-039d30b49581",
+      "started": "2026-12-08T21:02:24.139262+00:00",
+      "transcode_s": 113.503,
+      "samples": 62,
+      "effective_ghz": 2.06,
+      "utility_pct": 88.83,
+      "min_passive_limit": 100.0,
+      "throttled": false,
+      "docker_cpus": 3.84,
+      "other_cpus": 1.85,
+      "defender_cpus": 0.07
+    },
+    {
+      "video_id": "8a28e773-ae60-4a86-9326-e11aee1eaf82",
+      "started": "2026-12-08T21:03:10.418284+00:00",
+      "transcode_s": 101.456,
+      "samples": 53,
+      "effective_ghz": 1.99,
+      "utility_pct": 82.52,
+      "min_passive_limit": 100.0,
+      "throttled": false,
+      "docker_cpus": 3.5,
+      "other_cpus": 1.96,
+      "defender_cpus": 0.1
+    }
+  ]
+}

@@ -22,6 +22,8 @@ import time
 import urllib.request
 from pathlib import Path
 
+import pika.exceptions
+
 from e2e import pipeline
 from shared.contracts.messages import JobStatus, StatusEvent, TranscodeJob, utc_now
 
@@ -79,6 +81,8 @@ def main() -> int:
     parser.add_argument("--jobs", type=int, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_S)
+    # Arrival pattern: 0 publishes all at once; N publishes evenly over N seconds
+    parser.add_argument("--spread-s", type=float, default=0.0)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", stream=sys.stdout)
     for noisy in ("pika", "botocore", "boto3", "s3transfer", "urllib3"):
@@ -94,11 +98,20 @@ def main() -> int:
         jobs.append(job)
     log.info("uploaded %d jobs from %s", len(jobs), [c.name for c in args.clip])
 
+    # Job i is published at start + i * spread / jobs; publish() stamps enqueued_at at that
+    # moment, so each job's queue wait is its own
     published_at = utc_now()
-    for job in jobs:
-        pipeline.publish(job)
-    log.info("published %d jobs", len(jobs))
+    start = time.monotonic()
+    schedule = [start + i * args.spread_s / len(jobs) for i in range(len(jobs))]
+    unpublished = list(zip(schedule, jobs, strict=True))
 
+    def publish_due() -> None:
+        while unpublished and unpublished[0][0] <= time.monotonic():
+            pipeline.publish(unpublished.pop(0)[1])
+        if not unpublished:
+            log.info("published %d jobs over %.0fs", len(jobs), args.spread_s)
+
+    publish_due()
     pending = {job.video_id for job in jobs}
     completed_at = None
     deadline = time.monotonic() + args.timeout
@@ -134,7 +147,16 @@ def main() -> int:
             scaling.writeheader()
             # Run until every job finished AND the pool has scaled back to zero
             while time.monotonic() < deadline:
-                for event in pipeline.drain_all():
+                if unpublished:
+                    publish_due()
+                try:
+                    drained = pipeline.drain_all()
+                except pika.exceptions.AMQPError as exc:
+                    # Events wait in the durable tap queue, so a missed read loses nothing:
+                    # the next loop takes them. A measured run must not die on one slow read.
+                    log.warning("status read failed, retrying next loop: %s", exc)
+                    drained = []
+                for event in drained:
                     write_event(events, event)
                     if event.status in (JobStatus.COMPLETED, JobStatus.FAILED):
                         pending.discard(event.video_id)
@@ -152,7 +174,9 @@ def main() -> int:
                 if completed_at is not None and sample.get("workers_running") == 0:
                     log.info("pool back at zero workers")
                     break
-                time.sleep(SAMPLE_S)
+                # Wake early for the next scheduled publish
+                next_due = unpublished[0][0] - time.monotonic() if unpublished else SAMPLE_S
+                time.sleep(max(0.05, min(SAMPLE_S, next_due)))
             else:
                 log.error("timed out with %d jobs pending", len(pending))
     finally:
@@ -163,6 +187,7 @@ def main() -> int:
                 {
                     "clips": [c.name for c in args.clip],
                     "jobs": len(jobs),
+                    "spread_s": args.spread_s,
                     "published_at": published_at.isoformat(),
                     "all_finished_at": completed_at.isoformat() if completed_at else None,
                     "ended_at": utc_now().isoformat(),

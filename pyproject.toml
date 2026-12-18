@@ -8,7 +8,7 @@ requires-python = ">=3.12"
 line-length = 100
 target-version = "py312"
 # First-party roots: the repo (shared, e2e) and each service package root
-src = [".", "services/worker", "services/autoscaler"]
+src = [".", "services/worker", "services/autoscaler", "services/api", "services/event-bridge"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "T20"]

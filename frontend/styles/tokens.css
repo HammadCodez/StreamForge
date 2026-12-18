@@ -1,0 +1,72 @@
+/* Design tokens: the one place colours, spacing, type sizes and radii are defined
+   (CLAUDE §8). Components reference these, never raw values. */
+:root {
+  /* Surfaces and text */
+  --color-bg: #f7f8fa;
+  --color-surface: #ffffff;
+  --color-surface-sunken: #eef0f4;
+  --color-border: #d9dde5;
+  --color-text: #171a21;
+  --color-text-muted: #545b6b;
+  --color-text-inverse: #ffffff;
+  --color-focus: #1f5fd6;
+
+  /* Actions */
+  --color-primary: #1f5fd6;
+  --color-primary-hover: #194fb3;
+  --color-danger: #b42318;
+  --color-danger-hover: #912018;
+
+  /* Status roles (always paired with a text label and an icon, never alone) */
+  --status-neutral-bg: #eceef2;
+  --status-neutral-fg: #3d4452;
+  --status-info-bg: #e3edfc;
+  --status-info-fg: #1a4aa6;
+  --status-active-bg: #fff2d6;
+  --status-active-fg: #7a4b00;
+  --status-success-bg: #dff5e6;
+  --status-success-fg: #17663a;
+  --status-danger-bg: #fde4e1;
+  --status-danger-fg: #a1221a;
+
+  /* Banners */
+  --banner-error-bg: #fde4e1;
+  --banner-error-border: #f3b5ae;
+  --banner-info-bg: #e3edfc;
+  --banner-info-border: #b8cdf3;
+
+  /* Player */
+  --color-player-bg: #000000;
+  --color-overlay: rgb(0 0 0 / 0.72);
+
+  /* Type */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-md: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.625rem;
+  --weight-regular: 400;
+  --weight-medium: 550;
+  --weight-bold: 700;
+  --line-height: 1.5;
+
+  /* Spacing */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* Shape and size */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-pill: 999px;
+  --tap-min: 44px; /* minimum tap target (CLAUDE §8) */
+  --content-max: 1200px;
+  --shadow-raised: 0 1px 3px rgb(16 24 40 / 0.12);
+  --transition-fast: 120ms ease-out;
+}

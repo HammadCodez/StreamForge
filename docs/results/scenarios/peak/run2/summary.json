@@ -1,0 +1,31 @@
+{
+  "run": "docs/results/scenarios/peak/run2",
+  "clips": [
+    "bbb-10s.mp4"
+  ],
+  "jobs": 40,
+  "completed": 40,
+  "failed": 0,
+  "redeliveries": 0,
+  "peak_workers": 3.0,
+  "peak_containers": 3.0,
+  "completed_by_version": {
+    "dev": 40
+  },
+  "scale_out_latency_s": 16.5,
+  "burst_duration_s": 5302.8,
+  "scale_in_latency_s": 88.8,
+  "queue_wait_s": {
+    "n": 40,
+    "min": 13.81,
+    "median": 2388.68,
+    "max": 5114.63
+  },
+  "job_s": {
+    "n": 40,
+    "min": 129.07,
+    "median": 399.86,
+    "max": 436.58
+  },
+  "commit": "be0c2f7-dirty"
+}

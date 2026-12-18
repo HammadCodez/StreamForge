@@ -1,0 +1,8 @@
+{"ts": "2026-12-17T22:21:11.413255+00:00", "level": "INFO", "service": "autoscaler", "logger": "autoscaler", "msg": "scale", "direction": "out", "reason": "2 jobs, 0 workers", "queue_ready": 2, "queue_unacked": 0, "workers_before": 0, "workers_after": 2}
+{"ts": "2026-12-17T22:21:32.802953+00:00", "level": "INFO", "service": "autoscaler", "logger": "autoscaler", "msg": "scale", "direction": "out", "reason": "8 jobs, 2 workers", "queue_ready": 8, "queue_unacked": 0, "workers_before": 2, "workers_after": 3}
+{"ts": "2026-12-17T23:06:58.742002+00:00", "level": "INFO", "service": "autoscaler", "logger": "autoscaler", "msg": "scale", "direction": "in", "reason": "0 jobs, 60s window", "queue_ready": 0, "queue_unacked": 0, "workers_before": 3, "workers_after": 2}
+{"ts": "2026-12-17T23:07:05.129261+00:00", "level": "INFO", "service": "autoscaler", "logger": "autoscaler", "msg": "worker removed: streamforge-worker-1"}
+{"ts": "2026-12-17T23:07:48.567044+00:00", "level": "INFO", "service": "autoscaler", "logger": "autoscaler", "msg": "scale", "direction": "in", "reason": "0 jobs, 60s window", "queue_ready": 0, "queue_unacked": 0, "workers_before": 2, "workers_after": 1}
+{"ts": "2026-12-17T23:07:53.158515+00:00", "level": "INFO", "service": "autoscaler", "logger": "autoscaler", "msg": "worker removed: streamforge-worker-2"}
+{"ts": "2026-12-17T23:07:58.688604+00:00", "level": "INFO", "service": "autoscaler", "logger": "autoscaler", "msg": "scale", "direction": "in", "reason": "0 jobs, 60s window", "queue_ready": 0, "queue_unacked": 0, "workers_before": 1, "workers_after": 0}
+{"ts": "2026-12-17T23:08:02.290241+00:00", "level": "INFO", "service": "autoscaler", "logger": "autoscaler", "msg": "worker removed: streamforge-worker-3"}

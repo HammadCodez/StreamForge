@@ -3,6 +3,12 @@
 !shared/
 !services/
 !infra/
+!frontend/
+frontend/node_modules
+frontend/.next
+frontend/out
+frontend/lib/api-schema.d.ts
 **/__pycache__
 **/*.pyc
 **/*.bak.*
+frontend/*.tsbuildinfo

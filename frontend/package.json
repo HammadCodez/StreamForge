@@ -1,0 +1,28 @@
+{
+  "name": "streamforge-web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "lint": "eslint .",
+    "api-types": "openapi-typescript lib/openapi.json -o lib/api-schema.d.ts",
+    "prebuild": "npm run api-types",
+    "typecheck": "npm run api-types && tsc --noEmit"
+  },
+  "dependencies": {
+    "hls.js": "1.7.5",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.1",
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

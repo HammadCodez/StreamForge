@@ -13,6 +13,7 @@ x-logging: &logging
 
 services:
   postgres:
+    restart: unless-stopped
     image: postgres:16.16-alpine
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
@@ -32,7 +33,11 @@ services:
     networks: [internal]
 
   rabbitmq:
+    restart: unless-stopped
     image: rabbitmq:4.3.8-management-alpine
+    # Fixed node name (rabbit@rabbitmq). Without it the node is named after the container
+    # id, so a recreated container is a new, empty node and every queued job is lost.
+    hostname: rabbitmq
     # Run as the image's rabbitmq user so the healthcheck (docker exec) does too.
     # As root, an early rabbitmq-diagnostics call creates a root-owned
     # .erlang.cookie in the data volume and the broker then cannot start.
@@ -59,6 +64,7 @@ services:
     networks: [internal]
 
   rustfs:
+    restart: unless-stopped
     image: rustfs/rustfs:1.0.7
     environment:
       RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
@@ -199,11 +205,71 @@ services:
     logging: *logging
     networks: [internal]
 
+  # One-shot: applies Alembic migrations (the only way the schema changes), then exits 0.
+  api-migrate:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    image: streamforge-api:local
+    command: ["alembic", "upgrade", "head"]
+    environment: &api-env
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY}
+      S3_PUBLIC_ENDPOINT: http://localhost:${GATEWAY_PORT:-8080}
+      API_JWT_SECRET: ${API_JWT_SECRET}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN}
+      HLS_LINK_SECRET: ${HLS_LINK_SECRET}
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 128M }
+    logging: *logging
+    networks: [internal]
+
+  # API (A2 §2.4): auth, catalogue, presigned uploads, status consumer. Sole Postgres writer.
+  api:
+    image: streamforge-api:local
+    environment: *api-env
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      rustfs: { condition: service_healthy }
+      broker-init: { condition: service_completed_successfully }
+      api-migrate: { condition: service_completed_successfully }
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+    logging: *logging
+    networks: [internal]
+
   gateway:
-    image: nginx:1.30.8-alpine
+    restart: unless-stopped
+    # Nginx with the web app's static export baked in (built from infra/nginx/Dockerfile)
+    build:
+      context: .
+      dockerfile: infra/nginx/Dockerfile
+    image: streamforge-gateway:local
     user: "101:101"   # nginx user from the image, non-root
-    volumes:
-      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    environment:
+      # Playback link secret, shared with the API (FR-7). Rendered into /tmp by the
+      # image's envsubst step; the filter substitutes this variable and nothing else.
+      HLS_LINK_SECRET: ${HLS_LINK_SECRET}
+      NGINX_ENVSUBST_OUTPUT_DIR: /tmp
+      NGINX_ENVSUBST_FILTER: ^HLS_LINK_SECRET$$
     ports:
       - "${GATEWAY_PORT:-8080}:8080"
     healthcheck:
@@ -213,29 +279,72 @@ services:
       retries: 10
     deploy:
       resources:
-        limits: { cpus: "0.5", memory: 64M }
+        # Page cache for the HLS edge cache files counts against the limit
+        limits: { cpus: "0.5", memory: 192M }
     logging: *logging
     networks: [internal]
 
-  # SPIKE ONLY (profile "spike"): prints webhook deliveries. Replaced by the
-  # real event-bridge service, which takes over this name and port.
-  event-bridge:
-    profiles: ["spike"]
-    image: python:3.12.11-slim
-    user: "10003:10003"
-    command: ["python", "/app/webhook_receiver.py"]
+  # HLS origin: NGINX's open-source S3 gateway signs reads of transcoded-streams with
+  # SigV4 (adopted rather than hand-writing request signing). Internal only; the edge
+  # cache is the gateway's, so this one caches nothing (one cache layer, not two).
+  hls-origin:
+    restart: unless-stopped
+    image: nginxinc/nginx-s3-gateway:unprivileged-oss-20261014
     environment:
-      WEBHOOK_TOKEN: ${RUSTFS_WEBHOOK_TOKEN}
-    volumes:
-      - ./infra/spike/webhook_receiver.py:/app/webhook_receiver.py:ro
+      S3_BUCKET_NAME: transcoded-streams
+      S3_SERVER: rustfs
+      S3_SERVER_PORT: "9000"
+      S3_SERVER_PROTO: http
+      S3_REGION: us-east-1
+      S3_STYLE: path
+      AWS_SIGS_VERSION: "4"
+      ALLOW_DIRECTORY_LIST: "false"
+      # Root key until per-service least-privilege keys exist (recorded gap); reads only
+      AWS_ACCESS_KEY_ID: ${RUSTFS_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${RUSTFS_SECRET_KEY}
+      # 0 = never stored: a response with validity 0 is not cacheable
+      PROXY_CACHE_VALID_OK: "0"
+      PROXY_CACHE_VALID_NOTFOUND: "0"
+      PROXY_CACHE_VALID_FORBIDDEN: "0"
+      PROXY_CACHE_MAX_SIZE: 10m
+    depends_on:
+      rustfs: { condition: service_healthy }
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request,sys; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8001/', method='HEAD'))"]
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
       interval: 5s
       timeout: 3s
       retries: 10
     deploy:
       resources:
-        limits: { cpus: "0.25", memory: 64M }
+        limits: { cpus: "0.5", memory: 128M }
+    logging: *logging
+    networks: [internal]
+
+  # RustFS upload webhook -> claim via the API -> one transcode job (A2 §2.4). Stateless;
+  # holds no database and no storage credentials. RustFS's webhook target is this name and port.
+  event-bridge:
+    build:
+      context: .
+      dockerfile: services/event-bridge/Dockerfile
+    environment:
+      RUSTFS_WEBHOOK_TOKEN: ${RUSTFS_WEBHOOK_TOKEN}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN}
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+      broker-init: { condition: service_completed_successfully }
+      api: { condition: service_healthy }
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 128M }
     logging: *logging
     networks: [internal]
 
@@ -269,6 +378,138 @@ services:
     logging: *logging
     networks: [internal]
 
+  # Monitoring (A2 Table 1). Prometheus scrapes every service's /metrics, RabbitMQ's
+  # plugin and cAdvisor; Grafana shows them. Both UIs are on this machine only.
+  prometheus:
+    restart: unless-stopped
+    image: prom/prometheus:v3.16.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      # Long enough to keep every experiment run until the 19 Dec submission
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - promdata:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"   # Prometheus UI, this machine only
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9090/-/ready"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    deploy:
+      resources:
+        # 0.5 CPU throttled its scrape bursts in 18% of periods under worker load
+        limits: { cpus: "1.0", memory: 512M }
+    logging: *logging
+    networks: [internal]
+
+  # CPU and memory per container. Read-only mounts and no --privileged (enough on Docker
+  # Desktop/WSL2, checked). It runs as root: reading cgroups and the Docker socket needs it.
+  cadvisor:
+    restart: unless-stopped
+    image: ghcr.io/google/cadvisor:v0.61.1
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=10s
+      # Keep only the Compose labels, so series name the service, not every image label
+      - --store_container_labels=false
+      - --whitelisted_container_labels=com.docker.compose.service,com.docker.compose.project
+      # Metric groups the dashboards never read; dropping them keeps cAdvisor near 15 MB
+      - --disable_metrics=advtcp,cpu_topology,cpuset,hugetlb,memory_numa,percpu,process,referenced_memory,resctrl,sched,tcp,udp,disk,diskIO
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 128M }
+    logging: *logging
+    networks: [internal]
+
+  grafana:
+    restart: unless-stopped
+    image: grafana/grafana:13.3.3
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/streamforge.json
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"   # Grafana, this machine only
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      # First boot runs Grafana's database migrations: over a minute on the laptop
+      start_period: 90s
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 512M }
+    logging: *logging
+    networks: [internal]
+
+  # Real-browser check of the demo path (sign in, upload, status, watch). Run by
+  # tests/integration/test_browser_demo.py, which seeds the accounts first.
+  # Viewer load (loadtest/viewers.js): VIEWERS viewers play MASTER_PATH, a signed link the
+  # scenario runner gets from the API, through the gateway at playback pace. Writes OUT.
+  viewers:
+    profiles: ["test"]
+    image: grafana/k6:2.4.0
+    # Logging off: a failed request's log line would carry the signed URL (CLAUDE §7.5)
+    command: ["run", "--log-output=none", "/scripts/viewers.js"]
+    environment:
+      GATEWAY: http://gateway:8080
+      MASTER_PATH: ${MASTER_PATH:-}
+      VIEWERS: ${VIEWERS:-10}
+      OUT: ${VIEWERS_OUT:-/results/viewers.json}
+    volumes:
+      - ./loadtest/viewers.js:/scripts/viewers.js:ro
+      - ./docs/results:/results
+    restart: "no"
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512M }
+    logging: *logging
+    networks: [internal]
+
+  browser:
+    profiles: ["test"]
+    build:
+      context: .
+      dockerfile: infra/browser/Dockerfile
+    image: streamforge-browser:local
+    command: ["python", "e2e/browser/demo_path.py"]
+    volumes:
+      - .:/src:ro
+      - ./samples:/samples:ro
+    restart: "no"
+    # Chrome needs more shared memory than Docker's 64 MB default
+    shm_size: 1gb
+    deploy:
+      resources:
+        limits: { cpus: "2.0", memory: 2G }
+    logging: *logging
+    networks: [internal]
+
 networks:
   internal:
 
@@ -276,3 +517,5 @@ volumes:
   pgdata:
   rabbitmqdata:
   rustfsdata:
+  promdata:
+  grafanadata:

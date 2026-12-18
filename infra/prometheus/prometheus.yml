@@ -1,0 +1,55 @@
+# Prometheus for the Compose stack. Every target is on the internal network.
+global:
+  # Same period as the autoscaler's poll. 5 s was tried first: on a saturated laptop
+  # (3 workers) about 8% of scrapes then failed at the 5 s timeout, leaving gaps exactly
+  # where the experiment evidence matters. 10 s with an 8 s timeout leaves headroom.
+  scrape_interval: 10s
+  scrape_timeout: 8s
+  evaluation_interval: 10s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: api
+    static_configs:
+      - targets: ["api:8000"]
+
+  - job_name: event-bridge
+    static_configs:
+      - targets: ["event-bridge:8001"]
+
+  - job_name: autoscaler
+    static_configs:
+      - targets: ["autoscaler:9101"]
+
+  # Workers come and go with `docker compose up --scale worker=N`. The Compose DNS
+  # name "worker" resolves to every running replica, so each one is found without
+  # code; with 0 workers the name does not resolve, which is the normal idle state.
+  - job_name: worker
+    dns_sd_configs:
+      - names: ["worker"]
+        type: A
+        port: 9100
+        refresh_interval: 10s
+
+  # rabbitmq_prometheus plugin; per-queue series (return_per_object_metrics = true)
+  - job_name: rabbitmq
+    static_configs:
+      - targets: ["rabbitmq:15692"]
+
+  # CPU and memory per container. Compose service name copied to a short label
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]
+    metric_relabel_configs:
+      # Only this stack: other Compose projects on the same Docker host are dropped
+      # (series with no project, such as the root cgroup, are kept)
+      - source_labels: [container_label_com_docker_compose_project]
+        regex: "|streamforge"
+        action: keep
+      - source_labels: [container_label_com_docker_compose_service]
+        target_label: service
+      - regex: container_label_com_docker_compose_(service|project)
+        action: labeldrop

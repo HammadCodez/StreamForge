@@ -22,9 +22,9 @@ import tempfile
 import time
 from pathlib import Path
 
+from shared.contracts.names import MASTER_PLAYLIST
 from worker.transcode import (
     FFPROBE_BIN,
-    MASTER_PLAYLIST,
     build_ffmpeg_args,
     probe,
 )

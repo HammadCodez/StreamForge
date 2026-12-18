@@ -1,0 +1,21 @@
+{
+  "viewers": 10,
+  "duration_s": 227.510527639,
+  "requests": 760,
+  "requests_per_s": 3.3405047576783886,
+  "bytes_received": 759354632,
+  "segments": 600,
+  "late_segments": 0,
+  "failures": 0,
+  "cache_hit": 568,
+  "cache_miss": 32,
+  "segment_fetch_s": {
+    "med": 0.011,
+    "avg": 0.09594166666666673,
+    "p(95)": 0.551049999999999,
+    "p(99)": 1.4628899999999991,
+    "max": 2.712,
+    "count": 600,
+    "min": 0.001
+  }
+}

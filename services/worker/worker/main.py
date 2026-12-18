@@ -28,6 +28,7 @@ from pika.spec import Basic, BasicProperties
 from pydantic import ValidationError
 
 from shared.contracts.messages import (
+    INVALID_INPUT_ERROR_PREFIX,
     MAX_ERROR_CHARS,
     JobStatus,
     Rendition,
@@ -37,7 +38,14 @@ from shared.contracts.messages import (
     status_routing_key,
     utc_now,
 )
-from shared.contracts.names import HLS_BUCKET, JOBS_DELIVERY_LIMIT, JOBS_QUEUE, STATUS_EXCHANGE
+from shared.contracts.names import (
+    HLS_BUCKET,
+    JOBS_DELIVERY_LIMIT,
+    JOBS_QUEUE,
+    MASTER_PLAYLIST,
+    STATUS_EXCHANGE,
+    THUMBNAIL_NAME,
+)
 from shared.health import Liveness, serve
 from shared.logs import configure_logging
 from worker import metrics
@@ -46,8 +54,6 @@ from worker.storage import Storage
 from worker.transcode import (
     FFMPEG_BIN,
     LADDER,
-    MASTER_PLAYLIST,
-    THUMBNAIL_NAME,
     VARIANT_PLAYLIST,
     InvalidInput,
     encode_hls,
@@ -292,11 +298,14 @@ class Worker:
                 # A worker killed before this line leaves the job unacked, so it is redelivered.
                 self.jobs_ch.basic_ack(tag)
                 metrics.JOBS.labels("completed").inc()
+                metrics.JOB_SECONDS.observe(out.job_seconds)
                 log.info("job completed", extra=ctx | {"seconds": out.job_seconds})
             elif isinstance(exc, InvalidInput):
                 # Deterministic: a corrupt or non-video upload fails the same way every time,
                 # so it is FAILED at once and acked rather than burning three more attempts
-                self.publish(job, JobStatus.FAILED, count, error=f"invalid input: {exc}")
+                self.publish(
+                    job, JobStatus.FAILED, count, error=f"{INVALID_INPUT_ERROR_PREFIX}{exc}"
+                )
                 self.jobs_ch.basic_ack(tag)
                 metrics.JOBS.labels("invalid").inc()
                 log.warning("job rejected by validation: %s", exc, extra=ctx)
@@ -383,6 +392,7 @@ def main() -> int:
     signal.signal(signal.SIGTERM, worker.request_stop)
     signal.signal(signal.SIGINT, worker.request_stop)
     metrics.BUILD.info({"version": settings.worker_version})
+    metrics.init_series()
     serve(settings.metrics_port, worker.liveness)
     log.info(
         "worker starting: %s",

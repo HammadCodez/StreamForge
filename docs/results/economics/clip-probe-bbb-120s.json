@@ -1,0 +1,32 @@
+{
+    "programs": [
+
+    ],
+    "stream_groups": [
+
+    ],
+    "streams": [
+        {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 1920,
+            "height": 1080,
+            "r_frame_rate": "30/1"
+        },
+        {
+            "codec_name": "ac3",
+            "codec_type": "audio",
+            "r_frame_rate": "0/0",
+            "side_data_list": [
+                {
+
+                }
+            ]
+        }
+    ],
+    "format": {
+        "duration": "120.066000",
+        "size": "42034549",
+        "bit_rate": "2800762"
+    }
+}

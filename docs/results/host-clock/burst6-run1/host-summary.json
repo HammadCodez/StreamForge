@@ -1,0 +1,91 @@
+{
+  "run": "docs/results/host-clock/burst6-run1",
+  "samples": 162,
+  "clock_ghz": {
+    "min": 1.42,
+    "mean": 2.04,
+    "max": 2.64
+  },
+  "min_passive_limit": 100.0,
+  "any_throttle_reason": false,
+  "jobs": [
+    {
+      "video_id": "005198e0-ad3e-477d-aa0e-775e41d0b0b3",
+      "started": "2026-12-08T20:25:40.982150+00:00",
+      "transcode_s": 105.155,
+      "samples": 55,
+      "effective_ghz": 2.02,
+      "utility_pct": 114.04,
+      "min_passive_limit": 100.0,
+      "throttled": false,
+      "docker_cpus": null,
+      "other_cpus": null,
+      "defender_cpus": null
+    },
+    {
+      "video_id": "a9483318-3e6f-456a-bc6c-c7f349b81d7a",
+      "started": "2026-12-08T20:25:40.983006+00:00",
+      "transcode_s": 105.093,
+      "samples": 55,
+      "effective_ghz": 2.02,
+      "utility_pct": 114.04,
+      "min_passive_limit": 100.0,
+      "throttled": false,
+      "docker_cpus": null,
+      "other_cpus": null,
+      "defender_cpus": null
+    },
+    {
+      "video_id": "f3895184-8a29-4942-94ea-53bbbab8ded8",
+      "started": "2026-12-08T20:25:40.980714+00:00",
+      "transcode_s": 106.362,
+      "samples": 56,
+      "effective_ghz": 2.02,
+      "utility_pct": 113.7,
+      "min_passive_limit": 100.0,
+      "throttled": false,
+      "docker_cpus": null,
+      "other_cpus": null,
+      "defender_cpus": null
+    },
+    {
+      "video_id": "224ed9ab-72e1-40f8-8962-3390462b00b1",
+      "started": "2026-12-08T20:27:31.752022+00:00",
+      "transcode_s": 64.332,
+      "samples": 39,
+      "effective_ghz": 1.97,
+      "utility_pct": 110.91,
+      "min_passive_limit": 100.0,
+      "throttled": false,
+      "docker_cpus": null,
+      "other_cpus": null,
+      "defender_cpus": null
+    },
+    {
+      "video_id": "a0da929c-ae2c-48b0-ac39-b1e1fae908a3",
+      "started": "2026-12-08T20:27:32.035884+00:00",
+      "transcode_s": 64.224,
+      "samples": 39,
+      "effective_ghz": 1.97,
+      "utility_pct": 110.91,
+      "min_passive_limit": 100.0,
+      "throttled": false,
+      "docker_cpus": null,
+      "other_cpus": null,
+      "defender_cpus": null
+    },
+    {
+      "video_id": "1dee70a8-b57f-4ba3-a06b-f95ae4395e03",
+      "started": "2026-12-08T20:27:32.646942+00:00",
+      "transcode_s": 63.329,
+      "samples": 39,
+      "effective_ghz": 1.97,
+      "utility_pct": 111.35,
+      "min_passive_limit": 100.0,
+      "throttled": false,
+      "docker_cpus": null,
+      "other_cpus": null,
+      "defender_cpus": null
+    }
+  ]
+}

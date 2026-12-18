@@ -1,0 +1,12 @@
+{
+  "clips": [
+    "bbb-10s.mp4"
+  ],
+  "jobs": 2,
+  "spread_s": 0.0,
+  "published_at": "2026-12-17T18:57:36.554216+00:00",
+  "all_finished_at": "2026-12-17T18:59:06.431610+00:00",
+  "ended_at": "2026-12-17T19:00:45.960387+00:00",
+  "unfinished": 0,
+  "commit": "be0c2f7-dirty"
+}

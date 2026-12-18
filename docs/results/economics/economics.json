@@ -1,0 +1,173 @@
+{
+  "reference": {
+    "worker_usd_per_hour": 0.0987,
+    "a2_worker_minutes_per_15min_video": 9.0,
+    "a2_month_reproduced": {
+      "worker_minutes_per_15min_video": 9.0,
+      "x_a2_effort": 1.0,
+      "compute_usd_per_video": 0.0148,
+      "c_compute_month": 118.44,
+      "c_monthly": 2282.23,
+      "total_cost_per_video": 0.2853,
+      "profit_month": 909.77,
+      "margin_pct": 28.5
+    },
+    "a2_c_compute_month": 118.49,
+    "a2_profit_month": 909.72,
+    "a2_infra_per_video": 0.229,
+    "a2_total_per_video": 0.285,
+    "a2_price_per_video": 0.399,
+    "a1_cost_per_video": 0.085
+  },
+  "overhead_benchmark": {
+    "points": [
+      {
+        "run": "bbb-10s-run1",
+        "duration_s": 10.099333,
+        "job_s": 42.626,
+        "transcode_s": 40.588
+      },
+      {
+        "run": "bbb-10s-run2",
+        "duration_s": 10.099333,
+        "job_s": 62.637,
+        "transcode_s": 59.214
+      },
+      {
+        "run": "bbb-10s-run3",
+        "duration_s": 10.099333,
+        "job_s": 71.256,
+        "transcode_s": 68.83
+      },
+      {
+        "run": "bbb-120s-run1",
+        "duration_s": 120.066,
+        "job_s": 461.528,
+        "transcode_s": 440.958
+      },
+      {
+        "run": "bbb-120s-run2",
+        "duration_s": 120.066,
+        "job_s": 478.395,
+        "transcode_s": 461.671
+      },
+      {
+        "run": "bbb-120s-run3",
+        "duration_s": 120.066,
+        "job_s": 932.803,
+        "transcode_s": 912.174
+      }
+    ],
+    "job_fixed_s": 6.9,
+    "job_worker_s_per_source_s": 5.142,
+    "transcode_fixed_s": 5.8,
+    "transcode_worker_s_per_source_s": 4.99,
+    "a2_worker_s_per_source_s": 0.6,
+    "per_run_pair_worker_s_per_source_s": [
+      3.809,
+      3.781,
+      7.835
+    ],
+    "fitted_15min_video": {
+      "worker_minutes_per_15min_video": 77.24,
+      "x_a2_effort": 8.58,
+      "compute_usd_per_video": 0.1271,
+      "c_compute_month": 1016.46,
+      "c_monthly": 3180.25,
+      "total_cost_per_video": 0.3975,
+      "profit_month": 11.75,
+      "margin_pct": 0.4
+    },
+    "fastest_pair_15min_video": {
+      "worker_minutes_per_15min_video": 56.83,
+      "x_a2_effort": 6.31,
+      "compute_usd_per_video": 0.0935,
+      "c_compute_month": 747.84,
+      "c_monthly": 2911.63,
+      "total_cost_per_video": 0.364,
+      "profit_month": 280.37,
+      "margin_pct": 8.8
+    },
+    "slowest_pair_15min_video": {
+      "worker_minutes_per_15min_video": 117.63,
+      "x_a2_effort": 13.07,
+      "compute_usd_per_video": 0.1935,
+      "c_compute_month": 1548.07,
+      "c_monthly": 3711.86,
+      "total_cost_per_video": 0.464,
+      "profit_month": -519.86,
+      "margin_pct": -16.3
+    }
+  },
+  "scenarios_literal": {
+    "low": {
+      "busy_worker_s_per_source_s": [
+        7.085,
+        17.645,
+        24.086
+      ],
+      "mean": 16.272,
+      "cost_usd_busy_per_clip": [
+        0.00196,
+        0.00489,
+        0.00667
+      ],
+      "if_taken_literally_for_15min": {
+        "worker_minutes_per_15min_video": 244.08,
+        "x_a2_effort": 27.12,
+        "compute_usd_per_video": 0.4015,
+        "c_compute_month": 3212.03,
+        "c_monthly": 5375.82,
+        "total_cost_per_video": 0.672,
+        "profit_month": -2183.82,
+        "margin_pct": -68.4
+      }
+    },
+    "normal": {
+      "busy_worker_s_per_source_s": [
+        28.324,
+        5.4,
+        28.509
+      ],
+      "mean": 20.744,
+      "cost_usd_busy_per_clip": [
+        0.00784,
+        0.0015,
+        0.00789
+      ],
+      "if_taken_literally_for_15min": {
+        "worker_minutes_per_15min_video": 311.16,
+        "x_a2_effort": 34.57,
+        "compute_usd_per_video": 0.5119,
+        "c_compute_month": 4094.92,
+        "c_monthly": 6258.71,
+        "total_cost_per_video": 0.7823,
+        "profit_month": -3066.71,
+        "margin_pct": -96.1
+      }
+    },
+    "peak": {
+      "busy_worker_s_per_source_s": [
+        19.871,
+        38.762,
+        22.077
+      ],
+      "mean": 26.903,
+      "cost_usd_busy_per_clip": [
+        0.0055,
+        0.01073,
+        0.00611
+      ],
+      "if_taken_literally_for_15min": {
+        "worker_minutes_per_15min_video": 403.55,
+        "x_a2_effort": 44.84,
+        "compute_usd_per_video": 0.6638,
+        "c_compute_month": 5310.7,
+        "c_monthly": 7474.49,
+        "total_cost_per_video": 0.9343,
+        "profit_month": -4282.49,
+        "margin_pct": -134.2
+      }
+    }
+  }
+}

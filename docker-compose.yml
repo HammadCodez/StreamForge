@@ -13,6 +13,7 @@ x-logging: &logging
 
 services:
   postgres:
+    restart: unless-stopped
     image: postgres:16.16-alpine
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
@@ -32,7 +33,11 @@ services:
     networks: [internal]
 
   rabbitmq:
+    restart: unless-stopped
     image: rabbitmq:4.3.8-management-alpine
+    # Fixed node name (rabbit@rabbitmq). Without it the node is named after the container
+    # id, so a recreated container is a new, empty node and every queued job is lost.
+    hostname: rabbitmq
     # Run as the image's rabbitmq user so the healthcheck (docker exec) does too.
     # As root, an early rabbitmq-diagnostics call creates a root-owned
     # .erlang.cookie in the data volume and the broker then cannot start.
@@ -59,6 +64,7 @@ services:
     networks: [internal]
 
   rustfs:
+    restart: unless-stopped
     image: rustfs/rustfs:1.0.7
     environment:
       RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY}
@@ -251,6 +257,7 @@ services:
     networks: [internal]
 
   gateway:
+    restart: unless-stopped
     # Nginx with the web app's static export baked in (built from infra/nginx/Dockerfile)
     build:
       context: .
@@ -281,6 +288,7 @@ services:
   # SigV4 (adopted rather than hand-writing request signing). Internal only; the edge
   # cache is the gateway's, so this one caches nothing (one cache layer, not two).
   hls-origin:
+    restart: unless-stopped
     image: nginxinc/nginx-s3-gateway:unprivileged-oss-20261014
     environment:
       S3_BUCKET_NAME: transcoded-streams
@@ -373,6 +381,7 @@ services:
   # Monitoring (A2 Table 1). Prometheus scrapes every service's /metrics, RabbitMQ's
   # plugin and cAdvisor; Grafana shows them. Both UIs are on this machine only.
   prometheus:
+    restart: unless-stopped
     image: prom/prometheus:v3.16.0
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -399,6 +408,7 @@ services:
   # CPU and memory per container. Read-only mounts and no --privileged (enough on Docker
   # Desktop/WSL2, checked). It runs as root: reading cgroups and the Docker socket needs it.
   cadvisor:
+    restart: unless-stopped
     image: ghcr.io/google/cadvisor:v0.61.1
     command:
       - --docker_only=true
@@ -425,6 +435,7 @@ services:
     networks: [internal]
 
   grafana:
+    restart: unless-stopped
     image: grafana/grafana:13.3.3
     environment:
       GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}

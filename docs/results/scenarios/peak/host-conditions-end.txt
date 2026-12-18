@@ -1,0 +1,16 @@
+captured_utc: 2026-12-18T01:41:43.5257740Z
+windows_free_mb: 1060
+windows_total_mb: 8070
+top_processes_working_set_mb:
+  vmmemWSL: 1837
+  Memory Compression: 1404
+  Code: 335
+  svchost: 198
+  com.docker.backend: 189
+  chrome: 187
+  Antigravity: 140
+  claude: 137
+  language_server: 123
+  MsMpEng: 122
+other_containers:
+postgres postgres:18-alpine

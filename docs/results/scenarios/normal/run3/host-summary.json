@@ -1,0 +1,143 @@
+{
+  "run": "docs/results/scenarios/normal/run3",
+  "samples": 579,
+  "clock_ghz": {
+    "min": 1.63,
+    "mean": 2.03,
+    "max": 2.65
+  },
+  "min_passive_limit": 100.0,
+  "any_throttle_reason": false,
+  "jobs": [
+    {
+      "video_id": "2cd7827b-a349-4bea-af2f-68168af9131e",
+      "started": "2026-12-17T19:58:49.128973+00:00",
+      "transcode_s": 58.718,
+      "samples": 32,
+      "effective_ghz": 2.03,
+      "utility_pct": 106.28,
+      "min_passive_limit": 100.0,
+      "throttled": false,
+      "docker_cpus": 3.37,
+      "other_cpus": 3.68,
+      "defender_cpus": 0.23
+    },
+    {
+      "video_id": "37b5db27-245b-494f-90bb-411d0d356cae",
+      "started": "2026-12-17T19:59:29.232552+00:00",
+      "transcode_s": 183.375,
+      "samples": 96,
+      "effective_ghz": 2.01,
+      "utility_pct": 114.42,
+      "min_passive_limit": 100.0,
+      "throttled": false,
+      "docker_cpus": 3.38,
+      "other_cpus": 4.33,
+      "defender_cpus": 0.23
+    },
+    {
+      "video_id": "f0f85adf-c3c8-42eb-aede-512d662d919e",
+      "started": "2026-12-17T19:59:53.898032+00:00",
+      "transcode_s": 199.119,
+      "samples": 105,
+      "effective_ghz": 2.01,
+      "utility_pct": 113.96,
+      "min_passive_limit": 100.0,
+      "throttled": false,
+      "docker_cpus": 3.49,
+      "other_cpus": 4.19,
+      "defender_cpus": 0.19
+    },
+    {
+      "video_id": "a764a47c-6c81-47ba-97aa-9a465d80ab76",
+      "started": "2026-12-17T20:00:10.657385+00:00",
+      "transcode_s": 247.305,
+      "samples": 129,
+      "effective_ghz": 2.01,
+      "utility_pct": 114.52,
+      "min_passive_limit": 100.0,
+      "throttled": false,
+      "docker_cpus": 3.55,
+      "other_cpus": 4.18,
+      "defender_cpus": 0.17
+    },
+    {
+      "video_id": "e63005ca-0c3e-4c5d-8d18-c8baf62eb142",
+      "started": "2026-12-17T20:02:45.129885+00:00",
+      "transcode_s": 232.454,
+      "samples": 121,
+      "effective_ghz": 2.0,
+      "utility_pct": 116.58,
+      "min_passive_limit": 100.0,
+      "throttled": false,
+      "docker_cpus": 4.05,
+      "other_cpus": 3.85,
+      "defender_cpus": 0.07
+    },
+    {
+      "video_id": "352bd820-bd9f-42a5-97d1-65bc25040b93",
+      "started": "2026-12-17T20:03:26.819277+00:00",
+      "transcode_s": 500.196,
+      "samples": 288,
+      "effective_ghz": 2.01,
+      "utility_pct": 117.17,
+      "min_passive_limit": 100.0,
+      "throttled": false,
+      "docker_cpus": 3.87,
+      "other_cpus": 4.05,
+      "defender_cpus": 0.1
+    },
+    {
+      "video_id": "69be293f-1249-4b53-8af0-18cf2ec002b0",
+      "started": "2026-12-17T20:04:34.149330+00:00",
+      "transcode_s": 575.309,
+      "samples": 296,
+      "effective_ghz": 2.01,
+      "utility_pct": 116.09,
+      "min_passive_limit": 100.0,
+      "throttled": false,
+      "docker_cpus": 3.86,
+      "other_cpus": 3.96,
+      "defender_cpus": 0.1
+    },
+    {
+      "video_id": "14ebfb68-a312-4a23-986f-2a1fa5a68aef",
+      "started": "2026-12-17T20:06:52.482070+00:00",
+      "transcode_s": 483.049,
+      "samples": 245,
+      "effective_ghz": 2.02,
+      "utility_pct": 115.02,
+      "min_passive_limit": 100.0,
+      "throttled": false,
+      "docker_cpus": 3.82,
+      "other_cpus": 3.91,
+      "defender_cpus": 0.11
+    },
+    {
+      "video_id": "90c9e2d4-a1b9-4d09-9981-b364c187c8de",
+      "started": "2026-12-17T20:13:15.685959+00:00",
+      "transcode_s": 107.628,
+      "samples": 63,
+      "effective_ghz": 2.03,
+      "utility_pct": 108.0,
+      "min_passive_limit": 100.0,
+      "throttled": false,
+      "docker_cpus": 3.98,
+      "other_cpus": 3.2,
+      "defender_cpus": 0.09
+    },
+    {
+      "video_id": "8b59ad59-69a7-4aef-8b17-8ed9bef6c978",
+      "started": "2026-12-17T20:14:36.920533+00:00",
+      "transcode_s": 77.4,
+      "samples": 44,
+      "effective_ghz": 2.04,
+      "utility_pct": 105.76,
+      "min_passive_limit": 100.0,
+      "throttled": false,
+      "docker_cpus": 3.78,
+      "other_cpus": 3.14,
+      "defender_cpus": 0.1
+    }
+  ]
+}

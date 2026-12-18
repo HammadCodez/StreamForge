@@ -45,6 +45,7 @@ CLI_TIMEOUT_S = 60
 # bbb-30s takes a few minutes on a busy laptop; generous so setup does not flake
 TRANSCODE_TIMEOUT_S = 900
 POLL_S = 3.0
+DELETE_ATTEMPTS = 5
 # Login is rate limited at the gateway (10/min); a 429 waits and tries again
 RATE_LIMIT_WAIT_S = 6.5
 RATE_LIMIT_RETRIES = 12
@@ -176,11 +177,23 @@ def create(clip: Path) -> ViewerVideo:
 
 
 def delete(video: ViewerVideo) -> None:
-    """Video through the API (removes its objects), then the tenant's rows."""
-    resp = call("DELETE", f"/videos/{video.video_id}", video.token)
-    if resp.status_code not in (204, 404):
-        sys.stderr.write(f"viewer video delete: HTTP {resp.status_code}\n")
-    tenant_cli("delete", "--tenant-id", video.tenant_id)
+    """Video through the API (removes its objects), then the tenant's rows. Retried, and the
+    tenant is removed even if the video delete keeps failing: a loaded laptop timed out the
+    first delete on 2026-12-17 and left both behind."""
+    try:
+        for attempt in range(DELETE_ATTEMPTS):
+            try:
+                resp = call("DELETE", f"/videos/{video.video_id}", video.token)
+            except requests.RequestException as exc:
+                sys.stderr.write(f"viewer video delete, attempt {attempt + 1}: {exc}\n")
+                time.sleep(POLL_S)
+                continue
+            if resp.status_code not in (204, 404):
+                sys.stderr.write(f"viewer video delete: HTTP {resp.status_code}\n")
+            return
+        sys.stderr.write(f"viewer video {video.video_id} not deleted: remove its objects\n")
+    finally:
+        tenant_cli("delete", "--tenant-id", video.tenant_id)
 
 
 @contextmanager

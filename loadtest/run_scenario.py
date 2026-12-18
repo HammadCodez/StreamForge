@@ -174,7 +174,8 @@ def run_once(name: str, scenario: Scenario, run: int, clip: str, video: ViewerVi
 
     for script in ("summarise_burst.py", "summarise_host.py"):
         subprocess.run(  # noqa: S603  # this repo's summarisers
-            [python, str(ROOT / "loadtest" / script), str(out)],
+            # Repo-relative: the summaries record this path and are committed publicly
+            [python, str(ROOT / "loadtest" / script), out.relative_to(ROOT).as_posix()],
             cwd=ROOT,
             check=False,
             stdout=subprocess.DEVNULL,

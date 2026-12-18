@@ -1,0 +1,18 @@
+captured_utc: 2026-12-17T18:53:18.6173102Z
+windows_free_mb: 2316
+windows_total_mb: 8070
+top_processes_working_set_mb:
+  Code: 998
+  Memory Compression: 800
+  vmmemWSL: 712
+  svchost: 636
+  claude: 293
+  MsMpEng: 153
+  msedgewebview2: 148
+  powershell: 92
+  com.docker.backend: 84
+  bash: 77
+other_containers:
+pos-base-gcc-db-1 postgres:17
+pos-base-gcc-db_test-1 postgres:17
+postgres postgres:18-alpine

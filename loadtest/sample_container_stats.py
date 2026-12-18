@@ -11,6 +11,7 @@ import argparse
 import csv
 import json
 import subprocess  # noqa: S404  # runs the local docker CLI with fixed arguments
+import sys
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -56,7 +57,14 @@ def main() -> int:
         while time.monotonic() < deadline:
             started = time.monotonic()
             ts = datetime.now(UTC).isoformat()
-            for row in sample(args.match):
+            try:
+                rows = sample(args.match)
+            except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as exc:
+                # One slow `docker stats` on a loaded laptop must not end the sampling: it
+                # did twice in the Low runs (2026-12-17). The missed sample is just a gap.
+                sys.stderr.write(f"stats sample skipped: {type(exc).__name__}\n")
+                continue
+            for row in rows:
                 used, limit = row["MemUsage"].split(" / ")
                 cpu = row["CPUPerc"].rstrip("%")
                 writer.writerow([ts, row["Name"], cpu, to_bytes(used), to_bytes(limit)])

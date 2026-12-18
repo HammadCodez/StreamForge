@@ -48,6 +48,10 @@ if TYPE_CHECKING:
 
 WORKER_METRICS_URL = os.environ.get("WORKER_METRICS_URL", "http://worker:9100/metrics")
 POLL_INTERVAL_S = 1.0
+# Connection retries for a broker slowed by a load run (see amqp())
+AMQP_CONNECT_ATTEMPTS = 5
+AMQP_RETRY_DELAY_S = 2.0
+AMQP_STACK_TIMEOUT_S = 30.0
 
 
 def s3() -> S3Client:
@@ -68,6 +72,11 @@ def amqp() -> Iterator[pika.adapters.blocking_connection.BlockingChannel]:
         credentials=pika.PlainCredentials(
             os.environ["RABBITMQ_DEFAULT_USER"], os.environ["RABBITMQ_DEFAULT_PASS"]
         ),
+        # A broker starved of CPU during a load run can miss one handshake; pika's default
+        # is a single attempt, which aborted a whole measured run (2026-12-17)
+        connection_attempts=AMQP_CONNECT_ATTEMPTS,
+        retry_delay=AMQP_RETRY_DELAY_S,
+        stack_timeout=AMQP_STACK_TIMEOUT_S,
     )
     connection = pika.BlockingConnection(params)
     try:

@@ -1,0 +1,39 @@
+{
+  "run": "docs/results/scenarios/low/run1",
+  "samples": 104,
+  "clock_ghz": {
+    "min": 1.95,
+    "mean": 2.09,
+    "max": 2.57
+  },
+  "min_passive_limit": 100.0,
+  "any_throttle_reason": false,
+  "jobs": [
+    {
+      "video_id": "8ff56132-c7b2-4672-8ea4-035b04b50121",
+      "started": "2026-12-17T18:57:53.229199+00:00",
+      "transcode_s": 67.884,
+      "samples": 35,
+      "effective_ghz": 2.02,
+      "utility_pct": 102.63,
+      "min_passive_limit": 100.0,
+      "throttled": false,
+      "docker_cpus": 3.67,
+      "other_cpus": 3.12,
+      "defender_cpus": 0.22
+    },
+    {
+      "video_id": "049f65dc-cd06-4ac1-93d3-895b020e4b4d",
+      "started": "2026-12-17T18:57:53.217236+00:00",
+      "transcode_s": 66.844,
+      "samples": 35,
+      "effective_ghz": 2.02,
+      "utility_pct": 102.63,
+      "min_passive_limit": 100.0,
+      "throttled": false,
+      "docker_cpus": 3.67,
+      "other_cpus": 3.12,
+      "defender_cpus": 0.22
+    }
+  ]
+}

@@ -52,6 +52,16 @@ def test_long_running_services_have_healthchecks(name: str) -> None:
 
 
 @pytest.mark.parametrize("name", sorted(compose_services()))
+def test_long_running_services_restart_after_a_crash(name: str) -> None:
+    # Without a policy Docker leaves a crashed container down: RabbitMQ was OOM-killed in a
+    # load run on 2026-12-17 and the whole pipeline stopped until restarted by hand
+    service = compose_services()[name]
+    if is_one_shot(service):
+        return
+    assert service.get("restart") in ("unless-stopped", "always"), f"{name}: no restart policy"
+
+
+@pytest.mark.parametrize("name", sorted(compose_services()))
 def test_every_service_has_resource_limits(name: str) -> None:
     limits = compose_services()[name].get("deploy", {}).get("resources", {}).get("limits", {})
     assert "cpus" in limits and "memory" in limits, f"{name}: missing cpu/memory limits"

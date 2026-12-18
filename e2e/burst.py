@@ -22,6 +22,8 @@ import time
 import urllib.request
 from pathlib import Path
 
+import pika.exceptions
+
 from e2e import pipeline
 from shared.contracts.messages import JobStatus, StatusEvent, TranscodeJob, utc_now
 
@@ -147,7 +149,14 @@ def main() -> int:
             while time.monotonic() < deadline:
                 if unpublished:
                     publish_due()
-                for event in pipeline.drain_all():
+                try:
+                    drained = pipeline.drain_all()
+                except pika.exceptions.AMQPError as exc:
+                    # Events wait in the durable tap queue, so a missed read loses nothing:
+                    # the next loop takes them. A measured run must not die on one slow read.
+                    log.warning("status read failed, retrying next loop: %s", exc)
+                    drained = []
+                for event in drained:
                     write_event(events, event)
                     if event.status in (JobStatus.COMPLETED, JobStatus.FAILED):
                         pending.discard(event.video_id)

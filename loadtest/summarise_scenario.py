@@ -14,6 +14,11 @@ Definitions (all from raw files):
   worker_cpu_busy_pct       mean docker CPU % of worker containers in samples above 50 %
                             (100 % = one CPU; each worker is limited to 2 CPUs = 200 %)
   worker_mem_peak_mib       highest memory of any worker container
+  stack_cpu_cores_mean/peak cores busy across the stack (k6 excluded), from cAdvisor's
+                            CPU counters in Prometheus: rate over 30 s, every 10 s, from
+                            publish to end of run; saved raw as prom-cpu.json. Not from
+                            docker stats: its one-shot samples swing (a 2-CPU worker read
+                            365 %, the stack 12 cores on an 8-CPU VM)
   stack_mem_peak_mib        highest sum of the stack containers' memory at one sample
                             (the k6 viewer container is the load, not the system: excluded)
   busy_worker_s             sum of job_seconds: the work itself
@@ -32,7 +37,10 @@ import argparse
 import csv
 import json
 import math
+import os
 import statistics
+import urllib.parse
+import urllib.request
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
@@ -42,6 +50,13 @@ BUSY_CPU_PERCENT = 50.0
 MIB = 1024**2
 # Container name part of the k6 viewer load generator (compose run names it so)
 VIEWERS_CONTAINER = "viewers"
+PROMETHEUS = os.environ.get("PROMETHEUS_URL", "http://127.0.0.1:9090")
+# Every stack container except the k6 load generator (and cAdvisor's root cgroup)
+STACK_CPU_QUERY = (
+    'sum(rate(container_cpu_usage_seconds_total{job="cadvisor",service!~"|viewers"}[30s]))'
+)
+PROM_STEP_S = 10
+HTTP_TIMEOUT_S = 30
 
 
 def ts(text: str) -> datetime:
@@ -97,6 +112,7 @@ def run_row(run_dir: Path) -> dict[str, object]:
             stack_by_sample[r["ts_utc"]] += int(r["mem_bytes"])
     viewer_cpu = [float(r["cpu_percent"]) for r in stats if VIEWERS_CONTAINER in r["container"]]
 
+    cpu = stack_cpu(run_dir, run)
     busy_s = sum(job_s)
     n_done = len(completed)
     return {
@@ -121,6 +137,8 @@ def run_row(run_dir: Path) -> dict[str, object]:
         "worker_mem_peak_mib": round(max(int(r["mem_bytes"]) for r in worker_rows) / MIB)
         if worker_rows
         else None,
+        "stack_cpu_cores_mean": round(statistics.fmean(cpu), 2) if cpu else None,
+        "stack_cpu_cores_peak": round(max(cpu), 2) if cpu else None,
         "stack_mem_peak_mib": round(max(stack_by_sample.values()) / MIB)
         if stack_by_sample
         else None,
@@ -136,6 +154,27 @@ def run_row(run_dir: Path) -> dict[str, object]:
         else None,
         "host_clock_ghz_mean": (host.get("clock_ghz") or {}).get("mean"),
     } | viewer_columns(run_dir, viewer_cpu)
+
+
+def stack_cpu(run_dir: Path, run: dict[str, object]) -> list[float]:
+    """Cores busy across the stack every 10 s of the run. Read from prom-cpu.json when the
+    run has one; otherwise asked from Prometheus once and saved there (raw data first)."""
+    path = run_dir / "prom-cpu.json"
+    if not path.exists():
+        start = ts(str(run["published_at"])).timestamp()
+        end = ts(str(run.get("ended_at") or run["published_at"])).timestamp()
+        query = urllib.parse.urlencode(
+            {"query": STACK_CPU_QUERY, "start": start, "end": end, "step": PROM_STEP_S}
+        )
+        url = f"{PROMETHEUS}/api/v1/query_range?{query}"
+        with urllib.request.urlopen(url, timeout=HTTP_TIMEOUT_S) as resp:  # noqa: S310
+            body = json.loads(resp.read())
+        result = body["data"]["result"]
+        values = [[float(t), float(v)] for t, v in result[0]["values"]] if result else []
+        saved = {"query": STACK_CPU_QUERY, "start": start, "end": end, "values": values}
+        path.write_text(json.dumps(saved) + "\n", encoding="utf-8")
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return [v for _, v in data["values"]]
 
 
 def viewer_columns(run_dir: Path, viewer_cpu: list[float]) -> dict[str, object]:

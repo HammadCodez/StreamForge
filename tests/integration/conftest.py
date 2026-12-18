@@ -26,6 +26,10 @@ API = os.environ.get("STREAMFORGE_URL", "http://localhost:8080").rstrip("/") + "
 # Every HTTP call has a timeout (CLAUDE §6.6); bcrypt makes login ~0.3 s
 HTTP_TIMEOUT_S = 15
 CLI_TIMEOUT_S = 60
+# `compose up --wait` waits for a health verdict, which for the event-bridge can take
+# start_period 15 s + 3 retries x (10 s interval + 5 s timeout) = 60 s on its own; on a
+# loaded laptop the 60 s CLI timeout failed a cleanup (2026-12-17). Three windows' worth.
+WAIT_TIMEOUT_S = 180
 # One login token per 6 s at 10/min; a 429 waits this long and tries again
 RATE_LIMIT_WAIT_S = 6.5
 RATE_LIMIT_RETRIES = 12
@@ -58,8 +62,9 @@ def stack(*args: str) -> None:
     """docker compose <args> for the stack (stop/start a service in a test)."""
     docker = shutil.which("docker")
     assert docker, "docker CLI not found"
+    timeout = WAIT_TIMEOUT_S if "--wait" in args else CLI_TIMEOUT_S
     subprocess.run(  # noqa: S603  # fixed argv, no shell
-        [docker, "compose", *args], cwd=ROOT, capture_output=True, timeout=CLI_TIMEOUT_S, check=True
+        [docker, "compose", *args], cwd=ROOT, capture_output=True, timeout=timeout, check=True
     )
 
 

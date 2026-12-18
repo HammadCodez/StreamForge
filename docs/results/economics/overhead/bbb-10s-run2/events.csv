@@ -1,0 +1,3 @@
+occurred_at,video_id,status,worker_id,worker_version,delivery_count,queue_wait_seconds,transcode_seconds,job_seconds,error
+2026-12-18T05:16:23.020375+00:00,2e2d75fb-9668-4b85-bdf4-f15144fe62d2,PROCESSING,8786e53c735c,dev,0,22.323133,,,
+2026-12-18T05:17:26.189494+00:00,2e2d75fb-9668-4b85-bdf4-f15144fe62d2,COMPLETED,8786e53c735c,dev,0,,59.214,62.637,

@@ -55,7 +55,8 @@ class Autoscaler:
         self.policy = ScalePolicy(settings.max_workers, settings.cooldown_s)
         self.liveness = Liveness(LIVENESS_STALE_S)
         self.stop_event = threading.Event()
-        # Workers being stopped right now; still "running" to Docker until they exit
+        # Names of workers being stopped right now; still "running" to Docker until they
+        # exit. Forgotten as soon as the stop ends: Compose gives the name to a replacement
         self.stopping: set[str] = set()
         self.lock = threading.Lock()
         # Held around "remove exited workers, then compose up" so nothing exits in between
@@ -87,10 +88,11 @@ class Autoscaler:
 
     def poll_once(self) -> None:
         depth = control.queue_depth(self.settings)
-        containers = control.worker_containers(self.settings)
+        # Read before listing: a worker that goes away meanwhile is draining, not active
         with self.lock:
-            stopping = self.stopping & set(containers)
-            self.stopping = stopping
+            retired = set(self.stopping)
+        containers = control.worker_containers(self.settings)
+        stopping = retired & set(containers)
         # Rolling update: retire workers not on the current image version (busy ones finish
         # their job first). Only a known current version triggers it
         current = control.current_worker_version(self.settings)
@@ -108,8 +110,7 @@ class Autoscaler:
                         "to_version": current,
                     },
                 )
-            with self.lock:
-                stopping = self.stopping & set(containers)
+            stopping |= set(stale)
         # Workers being stopped no longer count: they take no new jobs
         active = [c for c in containers if c not in stopping]
         WORKERS_DRAINING.set(len(stopping))
@@ -158,6 +159,8 @@ class Autoscaler:
             log.info("worker removed: %s", container)
         except Exception:
             log.exception("could not remove %s", container)
+        finally:
+            # Also on success: a replacement can reuse the name and must be counted
             with self.lock:
                 self.stopping.discard(container)
 
